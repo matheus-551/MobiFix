@@ -8,8 +8,7 @@ import { useAsync } from "@/shared/hooks/useAsync";
 import { ApiError, getFriendlyError } from "@/shared/lib/api/http";
 import { EmptyState, ErrorState, LoadingBlock } from "@/features/cliente/components/StateViews";
 import { StatusBadge } from "@/features/cliente/components/StatusBadge";
-import { formatRelativeDate, isFuture, toIsoDate } from "@/features/cliente/utils/dates";
-import type { ProviderApprovalStatus } from "@/shared/types/domain";
+import { todayIso, parseIsoDate, formatRelativeDate, isFuture, toIsoDate } from "@/features/cliente/utils/dates";
 import { useProvider } from "../context/ProviderContext";
 import { PageTitle, StatCard } from "../components/ProviderUi";
 import { summarize } from "@/features/cliente/services/reviewService";
@@ -26,37 +25,16 @@ function startOfWeek(date: Date): Date {
   return result;
 }
 
-const APPROVAL_TEXT: Record<ProviderApprovalStatus, { title: string; detail: string }> = {
-  under_review: {
-    title: "Cadastro em análise",
-    detail: "Nossa equipe está analisando seu cadastro. Você será avisado quando o perfil for aprovado.",
-  },
-  changes_requested: {
-    title: "Ajustes solicitados",
-    detail: "A equipe pediu ajustes no seu cadastro. Entre em contato com o suporte para mais detalhes.",
-  },
-  rejected: {
-    title: "Cadastro não aprovado",
-    detail: "Não foi possível aprovar seu cadastro. Entre em contato com o suporte para mais informações.",
-  },
-  approved: {
-    title: "Perfil aprovado",
-    detail: "Seu perfil foi aprovado e está apto a receber solicitações de clientes.",
-  },
-};
-
 export default function ProviderHome() {
   const { uid, profile, loaded, error, email, displayName } = useProvider();
-  const approval = profile ? APPROVAL_TEXT[profile.approvalStatus] : null;
-  const approved = profile?.approvalStatus === "approved";
+  const hasProfessionalProfile = Boolean(profile?.professionalProfileId);
 
   // GET /agendamentos/me (prestador): base dos indicadores, dos próximos atendimentos e do gráfico semanal.
   const appointments = useAsync(listProviderAppointments, `provider-appointments:${uid}`, uid !== "");
-  // Avaliações (Firestore, indexadas pelo ID do perfil na API): só alimentam a "Avaliação Média".
   const reviews = useAsync(listMyReviews, `provider-reviews:${uid}`, uid !== "");
   const rating = reviews.data ? summarize(reviews.data) : null;
   const list = appointments.data ?? [];
-  const today = toIsoDate(new Date());
+  const today = todayIso();
   const month = today.slice(0, 7);
   const pending = list.filter((item) => item.status === "requested").length;
   const todayCount = list.filter((item) => item.date === today && item.status !== "cancelled").length;
@@ -66,18 +44,16 @@ export default function ProviderHome() {
   const upcoming = list
     .filter((item) => (item.status === "requested" || item.status === "confirmed") && isFuture(item.date, item.time))
     .slice(0, UPCOMING_COUNT);
-  const weekStart = startOfWeek(new Date());
+  const weekStart = startOfWeek(parseIsoDate(todayIso()));
   const week = WEEK_LABELS.map((label, index) => {
     const day = toIsoDate(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + index));
     return { label, total: list.filter((item) => item.status === "completed" && item.date === day).length };
   });
   const weekMax = Math.max(1, ...week.map((item) => item.total));
 
-  // Etapas distintas: o cadastro já foi enviado; análise e aprovação dependem do status do perfil.
   const steps = [
-    { label: "Cadastro enviado", done: true },
-    { label: "Análise do cadastro", done: approved || profile?.approvalStatus === "rejected" },
-    { label: "Aprovação profissional", done: approved },
+    { label: "Conta cadastrada", done: true },
+    { label: "Perfil profissional completo", done: hasProfessionalProfile },
   ];
 
   return (
@@ -89,12 +65,8 @@ export default function ProviderHome() {
         <p className="mt-1 text-sm text-gray-500">Acompanhe o desempenho e o andamento da sua oficina.</p>
         {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}
         {!error && !loaded && <LoadingBlock />}
-        {approval && (
-          <div className="mt-4">
-            <Alert tone={approved ? "success" : profile?.approvalStatus === "under_review" ? "info" : "error"}>
-              <strong>{approval.title}.</strong> {approval.detail}
-            </Alert>
-          </div>
+        {loaded && profile && !hasProfessionalProfile && (
+          <div className="mt-4"><Alert tone="info">Complete seu perfil profissional em <Link href={routes.providerProfile} className="underline">Meu Perfil</Link> para aparecer na busca e configurar sua agenda.</Alert></div>
         )}
         {loaded && !profile && !error && (
           <div className="mt-4"><Alert tone="error">Perfil profissional não encontrado. Contate o suporte.</Alert></div>
@@ -115,7 +87,7 @@ export default function ProviderHome() {
         <StatCard label="Solicitações Pendentes" value={shown(pending)} />
         <StatCard label="Agendamentos de Hoje" value={shown(todayCount)} />
         <StatCard label="Concluídos este Mês" value={shown(completedThisMonth)} />
-        <StatCard label="Avaliação Média" value={rating ? `${rating.average.toFixed(1)} (${rating.count})` : "—"} />
+        <StatCard label="Avaliação Média" value={rating ? `${rating.average.toFixed(1)} (${rating.count})` : "Indisponível"} />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">

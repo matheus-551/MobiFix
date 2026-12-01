@@ -8,7 +8,6 @@ import {
   validateNewPassword,
   validatePhone,
   validateState,
-  validateTaxId,
 } from "@/shared/validators/fields";
 import type { ProviderFormValues, ProviderStep } from "../models/registration";
 
@@ -28,8 +27,20 @@ export function validateProviderStep(step: ProviderStep["id"], values: ProviderF
     case "company":
       return compactErrors({
         companyName: validateName(values.companyName, "o nome da empresa ou oficina"),
-        taxId: validateTaxId(values.taxId, values.taxIdType),
-        address: values.address.trim().length >= 5 ? null : "Informe o endereço completo.",
+        address:
+          values.address.trim() && values.address.trim().length <= 200
+            ? null
+            : "Informe um logradouro de até 200 caracteres.",
+        number:
+          values.number.trim() && values.number.length <= 20
+            ? null
+            : "Informe o número, com até 20 caracteres.",
+        neighborhood:
+          values.neighborhood.trim() && values.neighborhood.length <= 100
+            ? null
+            : "Informe o bairro, com até 100 caracteres.",
+        complement: values.complement.length <= 100 ? null : "Use até 100 caracteres no complemento.",
+        zipCode: values.zipCode.replace(/\D/g, "").length === 8 ? null : "Informe o CEP com oito dígitos.",
         city: required(values.city, "a cidade"),
         state: validateState(values.state),
       });

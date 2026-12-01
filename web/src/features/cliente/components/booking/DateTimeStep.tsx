@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAsync } from "@/shared/hooks/useAsync";
 import { getFriendlyError } from "@/shared/lib/api/http";
 import { listAvailableSlots } from "../../services/providerService";
-import { formatTime, isFuture, monthLabel, pad, todayIso, toIsoDate } from "../../utils/dates";
+import { formatTime, isFuture, monthLabel, pad, parseIsoDate, todayIso, toIsoDate } from "../../utils/dates";
 import { ErrorState, LoadingBlock } from "../StateViews";
 
 const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
@@ -38,7 +38,7 @@ export function DateTimeStep({
     return { year: base.getFullYear(), month: base.getMonth() };
   });
   const today = todayIso();
-  const todayDate = new Date();
+  const todayDate = parseIsoDate(todayIso());
   const isCurrentMonth = cursor.year === todayDate.getFullYear() && cursor.month === todayDate.getMonth();
 
   const firstDay = new Date(cursor.year, cursor.month, 1);

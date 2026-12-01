@@ -1,15 +1,9 @@
-import { Bike, Bus, Car, Truck, type LucideIcon } from "lucide-react";
-
-/** Ícone aproximado a partir do nome do tipo de veículo do catálogo da API. */
-export function vehicleTypeIcon(name: string): LucideIcon {
-  const value = name.toLowerCase();
-  if (value.includes("moto")) return Bike;
-  if (value.includes("caminh")) return Truck;
-  if (value.includes("ônibus") || value.includes("onibus")) return Bus;
-  return Car;
-}
+import { Bike, Bus, Car, Truck } from "lucide-react";
 
 export function VehicleTypeIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
-  const Icon = vehicleTypeIcon(name);
-  return <Icon aria-hidden className={className} />;
+  const normalized = name.toLowerCase();
+  if (normalized.includes("moto")) return <Bike aria-hidden className={className} />;
+  if (normalized.includes("ônibus") || normalized.includes("onibus")) return <Bus aria-hidden className={className} />;
+  if (normalized.includes("caminh")) return <Truck aria-hidden className={className} />;
+  return <Car aria-hidden className={className} />;
 }

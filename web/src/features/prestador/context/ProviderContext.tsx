@@ -11,6 +11,7 @@ export interface ProviderContextValue {
   loaded: boolean;
   error: string | null;
   displayName: string;
+  reloadProfile: () => void;
 }
 
 export const ProviderContext = createContext<ProviderContextValue | null>(null);

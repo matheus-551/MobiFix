@@ -33,7 +33,7 @@ export default function ProviderSearch() {
   const nearby = useAsync(
     async () => {
       const page = await searchProviders({ uf: uf || undefined }, 0, NEARBY_COUNT);
-      const ratings = await getProviderRatings(page.content.map((item) => item.id)).catch(() => ({}));
+      const ratings = await getProviderRatings();
       return { page, ratings };
     },
     `nearby:${uf}`,

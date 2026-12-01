@@ -31,7 +31,7 @@ function bookingHref(providerId: string, specialtyIds: number[]): string {
 function ProfileContent({ provider }: { provider: PublicProvider }) {
   const [tab, setTab] = useState<Tab>("servicos");
   const [selected, setSelected] = useState<number[]>([]);
-  const reviews = useAsync(() => listProviderReviews(provider.id), `reviews:${provider.id}`);
+  const reviews = useAsync(() => listProviderReviews(), `reviews:${provider.id}`);
   const rating = reviews.data ? (summarize(reviews.data) ?? undefined) : undefined;
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${provider.nome}, ${provider.cidade}, ${provider.uf}`)}`;
 
@@ -60,7 +60,7 @@ function ProfileContent({ provider }: { provider: PublicProvider }) {
                 </span>
               </span>
             ) : (
-              <span className="text-gray-400">{reviews.loading ? "Carregando avaliações..." : "Sem avaliações ainda"}</span>
+              <span className="text-gray-400">{reviews.loading ? "Carregando avaliações..." : "Avaliações indisponíveis nesta versão"}</span>
             )}
             <span className="inline-flex items-center gap-1 text-gray-300">
               <MapPin aria-hidden className="h-3.5 w-3.5" />
@@ -125,31 +125,8 @@ function ProfileContent({ provider }: { provider: PublicProvider }) {
           )}
 
           {tab === "avaliacoes" && (
-            <div role="tabpanel" id="panel-avaliacoes" aria-labelledby="tab-avaliacoes" className="space-y-3">
-              {reviews.loading ? (
-                <LoadingBlock />
-              ) : reviews.error !== null ? (
-                <ErrorState message={getFriendlyError(reviews.error)} onRetry={reviews.reload} />
-              ) : !reviews.data || reviews.data.length === 0 ? (
-                <EmptyState title="Ainda não há avaliações">Seja o primeiro a avaliar depois de um atendimento concluído.</EmptyState>
-              ) : (
-                reviews.data.map((review) => (
-                  <article key={review.id} className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <StarRow value={review.rating} />
-                        <span className="text-xs font-semibold text-gray-800">{review.clientName}</span>
-                      </div>
-                      {review.createdAt && (
-                        <time className="text-xs text-gray-400" dateTime={review.createdAt.toISOString()}>
-                          {review.createdAt.toLocaleDateString("pt-BR")}
-                        </time>
-                      )}
-                    </div>
-                    {review.comment && <p className="mt-2 text-sm text-gray-600">{review.comment}</p>}
-                  </article>
-                ))
-              )}
+            <div role="tabpanel" id="panel-avaliacoes" aria-labelledby="tab-avaliacoes" className="rounded-xl bg-white p-5">
+              <p className="text-sm text-gray-600">Avaliações ainda não estão disponíveis nesta versão.</p>
             </div>
           )}
 

@@ -1,5 +1,5 @@
 /**
- * Rotas `GET` que a API libera sem autenticação (ver `SecurityConfiguration` em api.zip).
+ * Rotas `GET` que a API libera sem autenticação (ver `SecurityConfiguration` do backend).
  * Nelas o front NÃO envia o ID Token: a API responde 401/503 a qualquer requisição que traga um token
  * que ela não consiga validar, mesmo em rota pública. `/prestadores/me/**` continua protegida.
  */

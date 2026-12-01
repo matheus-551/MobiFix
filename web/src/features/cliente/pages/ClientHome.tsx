@@ -70,7 +70,7 @@ export default function ClientHome() {
   const recommended = useAsync(
     async () => {
       const page = await searchProviders({ uf: uf || undefined }, 0, RECOMMENDED_COUNT);
-      const ratings = await getProviderRatings(page.content.map((item) => item.id)).catch(() => ({}));
+      const ratings = await getProviderRatings();
       return { page, ratings };
     },
     `recommended:${uf}`,

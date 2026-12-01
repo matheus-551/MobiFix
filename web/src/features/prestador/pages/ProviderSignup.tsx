@@ -24,6 +24,9 @@ import {
   SpecialtiesStep,
   type StepProps,
 } from "../forms/ProviderSteps";
+import { useAsync } from "@/shared/hooks/useAsync";
+import { getFriendlyError } from "@/shared/lib/api/http";
+import { listVehicleTypes, listSpecialties } from "@/features/cliente/services/catalogService";
 import { registerProvider } from "../services/providerRegistration";
 
 const STEP_TITLES: Record<(typeof PROVIDER_STEPS)[number]["id"], string> = {
@@ -62,7 +65,18 @@ function ProviderSignupForm({ onHold }: { onHold: (hold: boolean) => void }) {
     setErrors((current) => ({ ...current, [key]: undefined }));
   }
 
-  const stepProps: StepProps = { values, errors, update };
+  const catalogs = useAsync(async () => {
+    const [vehicleTypes, specialties] = await Promise.all([listVehicleTypes(), listSpecialties()]);
+    return { vehicleTypes, specialties };
+  }, "provider-registration-catalogs");
+  const stepProps: StepProps = {
+    values,
+    errors,
+    update,
+    catalog: catalogs.data,
+    catalogError: catalogs.error ? getFriendlyError(catalogs.error) : null,
+    reloadCatalogs: catalogs.reload,
+  };
 
   function goBack() {
     setErrors({});
@@ -137,11 +151,11 @@ function ProviderSignupForm({ onHold }: { onHold: (hold: boolean) => void }) {
     return (
       <AuthPage width="max-w-2xl">
         <RegistrationSuccess
-          title="Cadastro enviado!"
+          title="Cadastro concluído!"
           message={
             EMAIL_VERIFICATION_ENABLED
-              ? "Seu e-mail foi verificado e seu cadastro de prestador foi criado. Nossa equipe vai analisar seu cadastro."
-              : "Seu cadastro de prestador foi criado. Nossa equipe vai analisar seu cadastro."
+              ? "Seu e-mail foi verificado e seu cadastro de prestador foi criado. Seu perfil profissional está disponível para receber agendamentos."
+              : "Seu cadastro de prestador foi criado. Seu perfil profissional está disponível para receber agendamentos."
           }
           onContinue={goToDashboard}
           continueLabel="Ir para o painel"

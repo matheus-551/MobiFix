@@ -48,7 +48,6 @@ export default function VerifyEmail() {
     );
   }
 
-  // Só precisa do usuário do Authentication; o perfil do Firestore pode chegar depois.
   if (!authReady || !user) return <LoadingScreen />;
 
   return (

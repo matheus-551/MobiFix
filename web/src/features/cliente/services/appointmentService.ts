@@ -59,9 +59,9 @@ export async function fetchApiAppointments(): Promise<ApiAppointment[]> {
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const result = await apiRequest<ApiAppointmentPage>("/agendamentos/me", { query: { page, size: PAGE_SIZE } });
     all.push(...result.content);
-    if (page + 1 >= result.totalPages) break;
+    if (page + 1 >= result.totalPages) return all;
   }
-  return all;
+  throw new Error("Há agendamentos demais para carregar de uma vez. Tente novamente ou contate o suporte.");
 }
 
 export type AppointmentAction = "confirmar" | "cancelar" | "concluir";
@@ -71,9 +71,9 @@ export function changeAppointment(id: string, action: AppointmentAction): Promis
   return apiRequest<ApiAppointment>(`/agendamentos/${encodeURIComponent(id)}/${action}`, { method: "PATCH" });
 }
 
-/** Nome de cada especialidade pelo ID (`GET /especialidades`); em falha usa o nome genérico nas telas. */
+/** Nome de cada especialidade pelo ID (`GET /especialidades`). */
 export async function loadSpecialtyNames(): Promise<Map<number, string>> {
-  const items: CatalogItem[] = await listSpecialties().catch(() => []);
+  const items: CatalogItem[] = await listSpecialties();
   return new Map(items.map((item) => [item.id, item.nome]));
 }
 
@@ -122,7 +122,7 @@ async function toClientAppointments(appointments: ApiAppointment[], myVehicles: 
 }
 
 async function loadMyVehicles(): Promise<ApiVehicle[]> {
-  return apiRequest<ApiVehicle[]>("/veiculos/me").catch(() => []);
+  return apiRequest<ApiVehicle[]>("/veiculos/me");
 }
 
 /**

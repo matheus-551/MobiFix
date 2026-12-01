@@ -25,8 +25,8 @@ const ENV_NAMES: Record<keyof typeof rawConfig, string> = {
 export class FirebaseConfigError extends Error {
   constructor(public readonly missing: string[]) {
     super(
-      `Configuração do Firebase incompleta. Defina em .env.local: ${missing.join(", ")}. ` +
-        "Use .env.example como modelo e reinicie o servidor de desenvolvimento.",
+      `Configuração do Firebase incompleta. Defina nas variáveis de ambiente: ${missing.join(", ")}. ` +
+        "Use .env.example como modelo e reinicie o servidor ou refaça a publicação.",
     );
     this.name = "FirebaseConfigError";
   }
@@ -34,7 +34,7 @@ export class FirebaseConfigError extends Error {
 
 /** Valida as variáveis obrigatórias e devolve a configuração do SDK web. */
 export function getFirebaseConfig(): FirebaseOptions {
-  const missing = (Object.keys(rawConfig) as Array<keyof typeof rawConfig>)
+  const missing = (["apiKey", "authDomain", "projectId", "appId"] as const)
     .filter((key) => !rawConfig[key])
     .map((key) => ENV_NAMES[key]);
 

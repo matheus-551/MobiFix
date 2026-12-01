@@ -130,7 +130,7 @@ function CheckGroup({
 }
 
 export default function ProviderProfileEditor() {
-  const { uid, email, profile } = useProvider();
+  const { uid, email, profile, reloadProfile } = useProvider();
   const { data, error, loading, reload } = useAsync(
     async () => {
       if (!profile || !email) throw new Error("Perfil do prestador indisponível.");
@@ -196,6 +196,7 @@ export default function ProviderProfileEditor() {
         exists,
       );
       setCreated(true);
+      reloadProfile();
       setDraft(initialForm(saved, providerProfile));
       setFeedback({ tone: "success", text: exists ? "Perfil atualizado com sucesso." : "Perfil cadastrado com sucesso." });
     } catch (failure) {

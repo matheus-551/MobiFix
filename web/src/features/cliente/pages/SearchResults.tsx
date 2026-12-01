@@ -75,7 +75,7 @@ export default function SearchResults() {
   );
 
   const ratings = useAsync(
-    () => getProviderRatings((results.data?.content ?? []).map((provider) => provider.id)),
+    () => getProviderRatings(),
     `ratings:${queryString}:${results.data?.content.length ?? "x"}`,
     results.data !== null,
   );
