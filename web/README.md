@@ -48,4 +48,4 @@ Use o diretório raiz `web`, framework Next.js, Node.js 22, instalação `npm ci
 
 Consulte [o guia de publicação](docs/release-vercel.md) para configuração, limites verificados e testes manuais.
 
-O Actions em `.github/workflows/deploy-web.yml` valida pull requests para `develop` e `main` e publica pushes da `main` na Vercel após os testes, quando `VERCEL_DEPLOY_ENABLED=true` e os três secrets Vercel estiverem cadastrados. O guia descreve a primeira configuração. O deploy da API permanece independente.
+O Actions em `.github/workflows/deploy-web.yml` valida pull requests para `develop` e `main` e publica pushes da `main` na Vercel após os testes, usando os três secrets Vercel cadastrados no GitHub. Não há variável adicional para habilitar o deploy. O guia descreve a primeira configuração. O deploy da API permanece independente.
