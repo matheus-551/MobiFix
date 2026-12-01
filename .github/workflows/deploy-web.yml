@@ -1,0 +1,105 @@
+name: Validar e publicar Web na Vercel
+
+on:
+  push:
+    branches: [release/web-vercel-temporaria]
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-web.yml'
+  pull_request:
+    branches: [release/web-vercel-temporaria]
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-web.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-vercel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validar frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: web
+    steps:
+      - name: Obter codigo
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Verificar formatacao e regras de codigo
+        run: npm run lint
+      - name: Gerar tipos das rotas e verificar TypeScript
+        run: |
+          node node_modules/next/dist/bin/next typegen
+          npm run typecheck
+      - name: Testar autenticacao e integracao da API
+        run: |
+          npm run test:auth
+          npm run test:api
+
+  deploy:
+    name: Publicar release na Vercel
+    needs: validate
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/release/web-vercel-temporaria' &&
+      vars.VERCEL_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Obter codigo aprovado
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Verificar configuracao do deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${VERCEL_ORG_ID:?Cadastre o secret VERCEL_ORG_ID}"
+          : "${VERCEL_PROJECT_ID:?Cadastre o secret VERCEL_PROJECT_ID}"
+          : "${VERCEL_TOKEN:?Cadastre o secret VERCEL_TOKEN}"
+      - name: Instalar CLI oficial da Vercel
+        run: npm install --global vercel@68.0.0 --no-audit --no-fund
+      - name: Obter configuracao e variaveis de producao
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Compilar com as variaveis de producao
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel build --prod --token="$VERCEL_TOKEN"
+      - name: Publicar artefato validado
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          deployment_url=$(vercel deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN")
+          printf '%s\n' '### Frontend publicado' '' "$deployment_url" >> "$GITHUB_STEP_SUMMARY"

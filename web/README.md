@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MobiFix Web
 
-## Getting Started
+Frontend Next.js para clientes e prestadores. Esta release temporária reúne as branches `unificando_api_front` e `unificando_branch_prestador_cliente_api` sobre a `develop` atualizada. A primeira já estava contida na segunda.
 
-First, run the development server:
+Branch de trabalho: `release/web-vercel-temporaria`. Os ajustes ficam exclusivamente nela; API e mobile não foram alterados.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Executar localmente
+
+Requisitos: Node.js 22 e API MobiFix disponível.
+
+```powershell
+cd web
+Copy-Item .env.example .env.local
+npm.cmd ci
+npm.cmd run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Preencha `.env.local` com a configuração pública do aplicativo web no Firebase. Habilite o provedor E-mail/senha no Firebase Authentication. `API_URL` deve apontar para a API local ou para `https://mobifix-api-4827.duckdns.org`, sem `/api/v1` no final.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Abra `http://localhost:3000`. Reinicie o servidor ao mudar as variáveis; variáveis `NEXT_PUBLIC_*` exigem novo build em produção.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Integração
 
-## Learn More
+O Firebase Authentication cuida de cadastro, login, verificação de e-mail e recuperação de senha. A API valida o ID token e mantém usuários, perfis profissionais, veículos, agendas e agendamentos no PostgreSQL.
 
-To learn more about Next.js, take a look at the following resources:
+O navegador chama `/api/v1/*` no próprio site. O proxy Next.js encaminha o token e o corpo à API, preserva os erros e desativa cache das respostas. Ele não encaminha cookies nem o cabeçalho `Origin` do navegador. Assim, não é necessário liberar cada endereço da Vercel no CORS do backend.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+O cadastro só informa sucesso após registrar o usuário na API. O prestador também envia o perfil profissional, endereço completo e IDs reais dos catálogos. A conta não é apagada automaticamente do Firebase quando a API falha: um erro de rede pode ocorrer depois de o banco já ter confirmado a gravação. Retome o cadastro com a mesma sessão e e-mail.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Avaliações e notificações aparecem como indisponíveis, pois a API publicada ainda não oferece esses recursos. Não há gravações de dados de negócio no Firestore. Arquivos antigos de regras e geradores do Firebase não participam da execução desta release.
 
-## Deploy on Vercel
+Não coloque a chave privada do Firebase Admin, o JSON de conta de serviço, senha do banco ou chave SSH no frontend. A configuração `NEXT_PUBLIC_FIREBASE_*` é a configuração pública do SDK web, não a conta de serviço usada na EC2.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Verificar
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```powershell
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run test:auth
+npm.cmd run test:api
+npm.cmd run build
+npm.cmd start
+```
+
+Os testes cobrem regras sensíveis de acesso/sincronização do usuário e o encaminhamento de token, corpo e erros do proxy. O roteiro de testes com contas reais está em [docs/release-vercel.md](docs/release-vercel.md).
+
+## Publicar na Vercel
+
+Use o diretório raiz `web`, framework Next.js, Node.js 22, instalação `npm ci` e build `npm run build`. Configure a branch de produção como `release/web-vercel-temporaria` e cadastre as variáveis antes da publicação.
+
+Consulte [o guia da release](docs/release-vercel.md) para configuração, limites verificados e testes manuais.
+
+O Actions em `.github/workflows/deploy-web.yml` valida esta release e publica na Vercel após os testes, quando `VERCEL_DEPLOY_ENABLED=true` e os três secrets Vercel estiverem cadastrados. O guia descreve a primeira configuração. O deploy da API permanece independente.
