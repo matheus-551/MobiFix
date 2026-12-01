@@ -237,3 +237,10 @@ Consulte o [guia de agendamentos](docs/agendamentos.md) para o contrato, regras,
 - **Falha de senha no PostgreSQL:** confira a senha configurada e lembre que um volume existente mantém as credenciais com que foi inicializado. Não remova o volume se precisar preservar os dados.
 - **Usuário não encontrado em `/me`:** confira a conta Firebase do token e cadastre o usuário correspondente na API.
 - **Cadastro duplicado:** utilize a conta existente ou outra conta Firebase e outro e-mail para um novo cadastro.
+
+
+## Publicar na AWS
+
+O [guia de deploy na AWS](docs/deploy-aws.md) descreve a EC2 Ubuntu 24.04 com Java 25, PostgreSQL local, HTTPS, variaveis privadas e JSON Firebase fora do repositorio. Os arquivos de instalacao ficam em `deploy/aws/`. O perfil `prod` utiliza a API apenas em loopback, pool de cinco conexoes e logs SQL reduzidos; o servico systemd exige as credenciais antes de iniciar.
+
+O workflow do GitHub publica somente pushes na **main** que alterem **api/**, apos testes e compilacao. Deploys preservam `/etc/mobifix/api.env` e `/etc/mobifix/firebase.json`. A EC2 deve estar ligada e previamente configurada. O controle das agendas na inicializacao permanece inalterado nesta etapa.

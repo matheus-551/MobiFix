@@ -1,0 +1,164 @@
+# Publicar a API na AWS
+
+Esta etapa prepara a API para uma EC2 Ubuntu 24.04 LTS x86_64 dedicada ao projeto, com PostgreSQL local, Java 25 (Amazon Corretto), systemd e Nginx com HTTPS. Nao utiliza Docker na EC2. A Vercel hospeda somente o frontend. Os exemplos abaixo sao para o terminal Linux da EC2, salvo indicacao contraria.
+
+## Arquitetura e custo
+
+- Comece com `t3.small` (2 GiB) e 20 GB gp3. A JVM usa heap maximo de 640 MiB e o pool do banco aceita cinco conexoes. Valide memoria e latencia com os fluxos reais antes da apresentacao.
+- API e banco ficam na mesma maquina; sua parada deixa ambos indisponiveis. Configure um IP elastico para manter o endereco ao parar/iniciar. Disco e IP reservado continuam consumindo creditos mesmo com a EC2 parada.
+- Ligue/pare a maquina manualmente pelo console. Use **Parar instancia**, nao **Encerrar instancia**. Nao existe despertar por acesso nesta etapa.
+- No Security Group dedicado: portas 80 e 443 publicas; 22 somente para seu IP administrativo. Nao publique 5432 nem 8080. O workflow abre 22 apenas para o IP do runner e remove essa regra ao terminar, usando uma permissao AWS temporaria (OIDC).
+- Nao adicione balanceador, NAT Gateway ou RDS para este roteiro. Faça backup do banco fora da EC2. Nao ha alta disponibilidade nem restauracao automatica do banco.
+
+## 1. Preparar a EC2
+
+Crie a instancia com a AMI **Ubuntu Server 24.04 LTS, x86_64**, disco EBS criptografado e chave SSH administrativa. Acesse como `ubuntu`. Mantenha a chave administrativa fora do GitHub e do repositorio.
+
+Copie os arquivos `api/deploy/aws/` da revisao aprovada para a maquina, ou clone o repositorio com seu acesso de leitura. Confira os scripts antes de executar:
+
+```bash
+sudo bash api/deploy/aws/setup.sh
+```
+
+O script instala pacotes, cria os usuarios `mobifix` (servico) e `mobifix-deploy` (publicacao), configura o servico e instala os auxiliares. Nao cria o banco, nao recebe segredos e nao inicia a API sem o primeiro JAR. Pode ser repetido sem substituir `/etc/mobifix/api.env`. Execute em uma EC2 dedicada, pois instala/configura servicos do sistema.
+
+Confirme `java -version` com Java 25 e `systemctl status postgresql`. O PostgreSQL instalado pelo Ubuntu 24.04 e a versao 16. O CI utiliza PostgreSQL 17; ambos devem passar na suite.
+
+## 2. Criar banco e senha
+
+```bash
+sudo -u postgres psql
+```
+
+Dentro do psql, uma unica vez:
+
+```sql
+CREATE ROLE mobifix LOGIN;
+\password mobifix
+CREATE DATABASE mobifix OWNER mobifix;
+\q
+```
+
+O comando `\password` solicita a senha sem inclui-la no historico SQL ou na linha de comando. O usuario precisa ser proprietario das tabelas: a API ainda usa `ddl-auto: update` e ajusta restricoes existentes na inicializacao, sem migrations. Nao aponte testes para este banco.
+
+Confira que PostgreSQL escuta apenas localmente e teste a senha com `psql -h 127.0.0.1 -U mobifix -d mobifix -W`. Nao altere a autenticacao para `trust` no servidor.
+
+## 3. Variaveis e JSON privado Firebase
+
+```bash
+sudoedit /etc/mobifix/api.env
+```
+
+Preencha o modelo instalado, mantendo `SPRING_PROFILES_ACTIVE=prod`. A URL do banco na EC2 usa **5432**, enquanto o banco local de desenvolvimento pode usar 5433. Defina o mesmo `FIREBASE_PROJECT_ID` usado pelo web/mobile e `CORS_ALLOWED_ORIGINS` com a origem HTTPS exata da Vercel. Para varias origens, separe por virgula, sem espacos. Nao use `*`.
+
+O arquivo e lido por `EnvironmentFile` do systemd; nao use `export`, substituicoes shell ou interpolacao de outras variaveis. Valores com espacos devem estar entre aspas. Use uma senha longa que possa ser representada literalmente nesse formato. O arquivo fica com proprietario root e permissao 600. O arquivo `.env` do seu computador nao e enviado nem carregado automaticamente.
+
+Transfira por SCP/SFTP a chave JSON da conta de servico Firebase para um arquivo temporario privado na home de `ubuntu`. Nao cole o conteudo em comandos, logs ou no chat. Depois:
+
+```bash
+sudo install -o root -g mobifix -m 0640 "$HOME/firebase-upload.json" /etc/mobifix/firebase.json
+rm -- "$HOME/firebase-upload.json"
+```
+
+Somente o administrador e o grupo do servico podem ler o JSON. O diretorio `/etc/mobifix` tem permissao 750. `GOOGLE_APPLICATION_CREDENTIALS` deve apontar para `/etc/mobifix/firebase.json`, sem incluir o conteudo do arquivo. A verificacao anterior ao inicio rejeita campos vazios, modelos nao preenchidos, emulador e JSON de outro projeto. O teste real de assinatura, permissao e revogacao continua sendo feito pelo Firebase nas rotas protegidas.
+
+Os arquivos privados nao entram no Git, JAR, Vercel nem GitHub Actions. Os deploys preservam esses arquivos. Ao trocar uma credencial, substitua o arquivo e execute `sudo systemctl restart mobifix-api`; revogue chaves Firebase antigas quando concluir a troca.
+
+## 4. Endereco gratuito e HTTPS
+
+Reserve um subdominio, por exemplo no DuckDNS, e aponte seu registro A para o IP elastico. Nao configure um registro AAAA sem IPv6 funcional. Confirme a propagacao DNS e as portas publicas 80/443 antes de continuar. No comando abaixo substitua dominio e e-mail pelos seus valores:
+
+```bash
+sudo /usr/local/sbin/mobifix-https mobifix-api-exemplo.duckdns.org seu-email@example.com
+```
+
+O auxiliar emite um certificado Let's Encrypt por HTTP-01, instala Nginx com HTTPS e redirecionamento HTTP, e habilita renovacao. A API escuta apenas em `127.0.0.1:8080`; Nginx encaminha a origem HTTPS e substitui headers de proxy recebidos do cliente. Isso permite que os links HAL/Location usem o endereco publico.
+
+O certificado exige disponibilidade periodica da maquina na renovacao. Confira `sudo certbot renew --dry-run` e mantenha DNS/porta 80 funcionando. Em uma maquina desligada por longos periodos, ligue-a com antecedencia e confira a validade antes de um ensaio/apresentacao.
+
+Se o primeiro certificado falhar, somente a rota de validacao ACME sera servida; a API nao sera publicada em HTTP. Corrija DNS/portas e repita o comando.
+
+## 5. Acesso dedicado para o deploy
+
+No seu computador, gere uma chave exclusiva com `ssh-keygen -t ed25519 -f mobifix-deploy` (sem senha interativa, para o CI). Guarde a privada com seguranca. Instale **somente a chave publica** em `/home/mobifix-deploy/.ssh/authorized_keys`, pertencente a `mobifix-deploy`, com permissao 600. Prefixe a linha da chave com `restrict` para desabilitar encaminhamentos e terminal interativo:
+
+```text
+restrict ssh-ed25519 CHAVE_PUBLICA_GERADA comentario
+```
+
+O usuario escreve somente na sua home e em `/var/lib/mobifix-deploy`. O sudo permite apenas `/usr/local/sbin/mobifix-deploy SHA`, cujo script valida o argumento e usa caminhos fixos. O servico roda como `mobifix`, nao como root. A chave de deploy permite publicar codigo executado pela API: trate-a como credencial sensivel.
+
+Obtenha a chave publica SSH do servidor pela sessao administrativa confiavel (`sudo cat /etc/ssh/ssh_host_ed25519_key.pub`) e confira sua impressao digital (`sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`). Monte o known_hosts com o host real, por exemplo:
+
+```text
+HOST_REAL ssh-ed25519 CHAVE_PUBLICA_DO_SERVIDOR
+```
+
+Nao gere essa confianca com um `ssh-keyscan` nao verificado durante o workflow. Se recriar a EC2 ou trocar a chave do host, valide e atualize o secret.
+
+## 6. Permissao temporaria AWS e configuracao do GitHub
+
+Na AWS IAM, configure o provedor OIDC `https://token.actions.githubusercontent.com` com audience `sts.amazonaws.com`. Crie uma role com os modelos `github-trust-policy.json.example` e `github-permissions-policy.json.example`. Substitua ACCOUNT_ID, REGION e SECURITY_GROUP_ID. Confira tambem o repositorio: o modelo autoriza somente `matheus-551/MobiFix`, branch `main`.
+
+A role somente abre/remove regras no Security Group dedicado; nao inicia EC2, nao acessa banco, nao le o JSON e nao permite deploy de outras branches. Nao salve access keys AWS de longa duracao no GitHub. Esse fluxo nao usa GitHub Environment, pois isso mudaria o subject OIDC da trust policy.
+
+No repositorio GitHub, em **Settings > Secrets and variables > Actions**, configure:
+
+| Tipo | Nome | Valor |
+| --- | --- | --- |
+| Variable | `AWS_REGION` | Regiao da instancia, ex.: `us-east-1` |
+| Variable | `AWS_DEPLOY_ROLE_ARN` | ARN da role OIDC criada |
+| Variable | `EC2_SECURITY_GROUP_ID` | ID do Security Group dedicado |
+| Variable | `EC2_HOST` | Host/IP fixo da EC2, sem protocolo ou usuario |
+| Variable | `API_BASE_URL` | `https://dominio-da-api`, sem caminho nem barra final |
+| Secret | `EC2_SSH_PRIVATE_KEY` | Conteudo da chave privada exclusiva do deploy |
+| Secret | `EC2_SSH_KNOWN_HOSTS` | Linha verificada com o host e a chave publica SSH do servidor |
+
+A regra administrativa da porta 22 deve usar seu IP, nao o IP do runner. O workflow libera temporariamente somente o IP do runner e tenta remover a regra no final, inclusive em falha. Se houver encerramento forcado/indisponibilidade do runner, confira e remova manualmente uma regra residual. Nao abra 22 para `0.0.0.0/0`.
+
+## 7. Primeiro deploy e publicacoes seguintes
+
+O workflow `.github/workflows/deploy-api.yml` inicia **exclusivamente em push na main com alteracoes dentro de api/**, inclusive merge de PR. Alteracoes somente em web/mobile, outras branches ou somente no proprio workflow nao disparam publicacao. A preparacao desta etapa parte da develop; a publicacao so acontecera quando a alteracao aprovada chegar a main.
+
+Antes do primeiro merge na main, configure a EC2, DNS, HTTPS, arquivos privados e GitHub. A maquina deve estar ligada. Os testes usam PostgreSQL temporario do runner, sem credenciais Firebase reais. O Docker utilizado pelo servico de testes do GitHub nao e instalado na EC2 nem e requisito para executar a API.
+
+Fluxo: checkout da revisao -> Java 25 -> verificacao dos scripts -> testes PostgreSQL e build -> autorizacao SSH temporaria -> envio do JAR -> restart e verificacao local -> verificacao HTTPS -> remocao da regra SSH. A falha dos testes/build impede o envio.
+
+O publicador mantém os JARs por SHA em `/opt/mobifix/releases` e altera o link `current.jar`. Se a nova versao nao responder localmente, tenta restaurar o JAR anterior e retorna falha ao GitHub. A verificacao HTTPS final detecta falhas de DNS/certificado/proxy, mas nao desfaz um deploy que passou localmente. O rollback do JAR **nao reverte alteracoes do banco** feitas pelo Hibernate; faça backup antes de mudancas de schema. Nao ha rollback na primeira publicacao se nao existir outra versao.
+
+Se publicar manualmente o primeiro JAR antes do merge, use o mesmo mecanismo com um SHA real de 40 caracteres:
+
+```bash
+# No computador com Java 25, dentro de api/: ./mvnw -B verify
+# Envie o JAR como /var/lib/mobifix-deploy/api-SHA_COMPLETO.jar via SCP.
+sudo /usr/local/sbin/mobifix-deploy SHA_COMPLETO
+```
+
+## 8. Validacao e operacao
+
+1. Acesse `https://DOMINIO/api/v1/tipos-veiculo` e Swagger. Confira certificado e os links HAL/Location por HTTPS.
+2. Pelo frontend na Vercel, teste login Firebase, cadastro de usuario, veiculo e um agendamento. Confirme CORS e o envio do ID token. Configure o frontend para usar a URL publica da API; nao inclua o JSON administrativo nele.
+3. Publique uma revisao com alteracoes em api/ na main. Confira sucesso e preservacao dos dados/credenciais. Um push somente web/mobile ou em develop nao deve publicar.
+4. Em ambiente de ensaio, teste falha do novo JAR e retorno ao anterior. Confira os dados antes/depois, sem contar com rollback de schema.
+5. Pare/inicie a EC2 pelo console. Verifique PostgreSQL, API e Nginx iniciando automaticamente e os dados persistidos. A geracao de agendas na inicializacao permanece como esta; sua alteracao sera uma etapa separada.
+6. Nos dias do ensaio e da apresentacao, mantenha a instancia ligada e confira validade do Free Plan, saldo de creditos, DNS, certificado e login com antecedencia.
+
+Diagnostico (nao compartilhe saidas que contenham dados pessoais ou credenciais):
+
+```bash
+sudo systemctl status mobifix-api postgresql nginx
+sudo journalctl -u mobifix-api -n 100 --no-pager
+curl --fail http://127.0.0.1:8080/api/v1/tipos-veiculo
+sudo nginx -t
+free -h
+df -h
+```
+
+Para backup, exporte com `pg_dump` antes de mudancas de schema e transfira a copia para fora da EC2 com acesso restrito. Teste a restauracao em outro banco. Monitore o espaco dos JARs antigos e dos logs; mantenha ao menos a versao atual e uma anterior recuperavel. Nunca remova arquivos privados para atualizar o JAR.
+
+## Referencias
+
+- [Amazon Corretto 25 no Linux](https://docs.aws.amazon.com/corretto/latest/corretto-25-ug/generic-linux-install.html)
+- [Firebase Admin e credenciais](https://firebase.google.com/docs/admin/setup)
+- [GitHub Actions: filtros de branches e caminhos](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+- [OIDC do GitHub com AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
