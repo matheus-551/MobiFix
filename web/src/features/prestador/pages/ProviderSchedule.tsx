@@ -9,13 +9,13 @@ import { Button } from "@/shared/components/Button";
 import { ApiError, getFriendlyError } from "@/shared/lib/api/http";
 import { useAsync } from "@/shared/hooks/useAsync";
 import { EmptyState, ErrorState, LoadingBlock } from "@/features/cliente/components/StateViews";
-import { formatDateBr, formatTime, pad, toIsoDate } from "@/features/cliente/utils/dates";
+import { formatDateBr, formatTime, isFuture, pad, parseIsoDate, todayIso, toIsoDate } from "@/features/cliente/utils/dates";
 import { PageTitle } from "../components/ProviderUi";
 import { createSlot, listMySlots, updateSlot } from "../services/providerApiService";
 import type { ApiSlot } from "../types";
 
 const DAY_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"] as const;
-const CONFIG_DAYS = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"] as const;
+const CONFIG_DAYS = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"] as const;
 const HOURS = Array.from({ length: 17 }, (_, index) => index + 6); // 06h–22h
 const CHUNK_SIZE = 8;
 
@@ -46,13 +46,13 @@ function addDays(date: Date, days: number): Date {
 }
 
 function isPast(slotDate: string, time: string): boolean {
-  return new Date(`${slotDate}T${formatTime(time)}:00`).getTime() <= Date.now();
+  return !isFuture(slotDate, time);
 }
 
 type Feedback = { tone: "success" | "error" | "info"; text: string } | null;
 
 export default function ProviderSchedule() {
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(parseIsoDate(todayIso())));
   const [days, setDays] = useState<DayConfig[]>(INITIAL_DAYS);
   const [capacity, setCapacity] = useState("3");
   const [saving, setSaving] = useState(false);
@@ -169,7 +169,7 @@ export default function ProviderSchedule() {
               <Link href={routes.providerProfile} className="font-semibold underline">Meu Perfil</Link> para gerenciar a agenda.
             </Alert>
           )}
-          {error && !notFound && <ErrorState message={getFriendlyError(error)} onRetry={reload} />}
+          {error !== null && !notFound && <ErrorState message={getFriendlyError(error)} onRetry={reload} />}
           {slots && slots.length === 0 && <EmptyState title="Sem horários nesta semana">Use a configuração ao lado para criar sua disponibilidade.</EmptyState>}
           {slots && slots.length > 0 && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">

@@ -19,7 +19,7 @@ type Errors = Partial<Record<"email" | "password", string>>;
 
 const MISSING_PROFILE_MESSAGE =
   "Sua senha está correta, mas não encontramos o perfil desta conta no MobiFix. " +
-  "Isso acontece com contas criadas fora do cadastro do site. Crie a conta pelo cadastro ou fale com o suporte.";
+  "O cadastro na API pode não ter sido concluído. Retome o cadastro com o mesmo e-mail ou fale com o suporte.";
 
 function LoginForm() {
   const { status, user, emailVerified, account, error: authError } = useAuth();
@@ -40,8 +40,6 @@ function LoginForm() {
     if (!user) setSubmitted(false);
   }
 
-  // Credenciais aceitas, mas o app não consegue seguir (perfil `users/{uid}` ausente ou Firestore com erro):
-  // o <GuestOnly> não redireciona nesses casos, então explicamos em vez de deixar o botão girando.
   const profileProblem =
     submitted && user && status === "ready" && isEmailAccessGranted(emailVerified) && (authError || !account)
       ? (authError ?? MISSING_PROFILE_MESSAGE)
@@ -70,7 +68,6 @@ function LoginForm() {
     setSubmitting(true);
     try {
       await signIn(email, password, remember);
-      // Credenciais aceitas: o <GuestOnly> redireciona (e-mail verificado → painel; não verificado, com a
       // verificação ativa → /verificar-email). Se não puder redirecionar, `profileProblem` explica o motivo.
       setSubmitted(true);
     } catch (error) {

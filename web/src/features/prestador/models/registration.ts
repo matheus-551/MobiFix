@@ -1,7 +1,5 @@
 import { EMAIL_VERIFICATION_ENABLED } from "@/shared/config/features";
 
-export type TaxIdType = "cpf" | "cnpj";
-
 /** Estado completo do formulário em etapas (preservado ao navegar entre elas). */
 export interface ProviderFormValues {
   responsibleName: string;
@@ -10,9 +8,11 @@ export interface ProviderFormValues {
   password: string;
   passwordConfirmation: string;
   companyName: string;
-  taxIdType: TaxIdType;
-  taxId: string;
   address: string;
+  number: string;
+  complement: string;
+  neighborhood: string;
+  zipCode: string;
   city: string;
   state: string;
   vehicleTypeIds: string[];
@@ -27,9 +27,11 @@ export const INITIAL_PROVIDER_VALUES: ProviderFormValues = {
   password: "",
   passwordConfirmation: "",
   companyName: "",
-  taxIdType: "cnpj",
-  taxId: "",
   address: "",
+  number: "",
+  complement: "",
+  neighborhood: "",
+  zipCode: "",
   city: "",
   state: "",
   vehicleTypeIds: [],

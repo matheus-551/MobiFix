@@ -1,0 +1,29 @@
+[Unit]
+Description=MobiFix API
+Requires=postgresql.service
+After=network-online.target postgresql.service
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=mobifix
+Group=mobifix
+WorkingDirectory=/opt/mobifix
+EnvironmentFile=/etc/mobifix/api.env
+ExecStartPre=/usr/local/lib/mobifix/check-config.sh
+ExecStart=/usr/bin/java -Xms128m -Xmx640m -XX:+ExitOnOutOfMemoryError -jar /opt/mobifix/current.jar
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=45
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

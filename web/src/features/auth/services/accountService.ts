@@ -1,63 +1,63 @@
-import { doc, getDoc, onSnapshot, type Timestamp, type Unsubscribe } from "firebase/firestore";
-import { getDb } from "@/shared/lib/firebase/client";
-import { toDate } from "@/shared/utils/firestore";
-import type {
-  ClientProfile,
-  ProviderApprovalStatus,
-  ProviderProfile,
-  UserAccount,
-  UserRole,
-  UserStatus,
-} from "@/shared/types/domain";
+import { ApiError, apiRequest } from "@/shared/lib/api/http";
+import type { ApiUser } from "@/features/cliente/types";
+import type { ApiProviderProfile } from "@/features/prestador/types";
+import type { ClientProfile, ProviderProfile, UserAccount } from "@/shared/types/domain";
 
-interface AccountData {
-  email: string;
-  role: UserRole;
-  status: UserStatus;
-  createdAt: Timestamp | null;
-  updatedAt: Timestamp | null;
+export const ACCOUNT_CHANGED_EVENT = "mobifix:account-changed";
+
+export function notifyAccountChanged(): void {
+  window.dispatchEvent(new Event(ACCOUNT_CHANGED_EVENT));
 }
 
-function toAccount(data: AccountData): UserAccount {
+export async function getAccount(): Promise<UserAccount | null> {
+  try {
+    const user = await apiRequest<ApiUser>("/usuarios/me");
+    return {
+      email: user.email,
+      role: user.tipo === "PRESTADOR" ? "provider" : "client",
+      status: user.ativo ? "active" : "suspended",
+      createdAt: null,
+      updatedAt: null,
+    };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function getClientProfile(): Promise<ClientProfile> {
+  const user = await apiRequest<ApiUser>("/usuarios/me");
+  if (user.tipo !== "CLIENTE" || !user.ativo) throw new ApiError(403, "Conta de cliente indisponível.");
   return {
-    email: data.email,
-    role: data.role,
-    status: data.status,
-    createdAt: toDate(data.createdAt),
-    updatedAt: toDate(data.updatedAt),
+    firstName: user.nome,
+    lastName: user.sobrenome,
+    phone: user.telefone,
+    state: user.uf,
+    createdAt: null,
+    updatedAt: null,
   };
 }
 
-/** Observa `users/{uid}`; `null` indica que o documento ainda não existe. */
-export function subscribeToAccount(
-  uid: string,
-  onChange: (account: UserAccount | null) => void,
-  onError: (error: Error) => void,
-): Unsubscribe {
-  return onSnapshot(
-    doc(getDb(), "users", uid),
-    (snapshot) => onChange(snapshot.exists() ? toAccount(snapshot.data() as AccountData) : null),
-    onError,
-  );
-}
-
-export async function getClientProfile(uid: string): Promise<ClientProfile | null> {
-  const snapshot = await getDoc(doc(getDb(), "clientProfiles", uid));
-  if (!snapshot.exists()) return null;
-  const data = snapshot.data() as Omit<ClientProfile, "createdAt" | "updatedAt"> & {
-    createdAt: Timestamp | null;
-    updatedAt: Timestamp | null;
+export async function getProviderProfile(): Promise<ProviderProfile> {
+  const user = await apiRequest<ApiUser>("/usuarios/me");
+  if (user.tipo !== "PRESTADOR" || !user.ativo) throw new ApiError(403, "Conta de prestador indisponível.");
+  let profile: ApiProviderProfile | null = null;
+  try {
+    profile = await apiRequest<ApiProviderProfile>("/prestadores/me/perfil");
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 404) throw error;
+  }
+  return {
+    professionalProfileId: profile?.id ?? null,
+    responsibleName: `${user.nome} ${user.sobrenome}`,
+    displayName: profile?.nomeFantasia || `${user.nome} ${user.sobrenome}`,
+    phone: user.telefone,
+    address: profile?.endereco.logradouro ?? "",
+    city: profile?.endereco.cidade ?? "",
+    state: profile?.endereco.uf ?? user.uf,
+    vehicleTypeIds: profile?.tiposVeiculoIds.map(String) ?? [],
+    specialtyIds: profile?.especialidadeIds.map(String) ?? [],
+    createdAt: null,
+    updatedAt: null,
   };
-  return { ...data, createdAt: toDate(data.createdAt), updatedAt: toDate(data.updatedAt) };
-}
-
-export async function getProviderProfile(uid: string): Promise<ProviderProfile | null> {
-  const snapshot = await getDoc(doc(getDb(), "providerProfiles", uid));
-  if (!snapshot.exists()) return null;
-  const data = snapshot.data() as Omit<ProviderProfile, "createdAt" | "updatedAt" | "approvalStatus"> & {
-    approvalStatus: ProviderApprovalStatus;
-    createdAt: Timestamp | null;
-    updatedAt: Timestamp | null;
-  };
-  return { ...data, createdAt: toDate(data.createdAt), updatedAt: toDate(data.updatedAt) };
 }

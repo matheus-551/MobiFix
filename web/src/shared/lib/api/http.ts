@@ -6,7 +6,7 @@ import { isPublicApiRequest } from "./publicRoutes";
 
 /**
  * Cliente HTTP único da API MobiFix (Spring Boot). As rotas são relativas a `/api/v1` e chegam à
- * API pelo rewrite definido em `next.config.ts`. A API valida o ID Token do Firebase (Admin SDK):
+ * API pelo proxy em `/api/v1/[...path]`. A API valida o ID Token do Firebase (Admin SDK):
  * rotas protegidas recebem `Authorization: Bearer <token>`; as rotas públicas (catálogos, busca e
  * agenda pública de prestadores) são chamadas SEM token, pois a API devolve 401/503 a qualquer
  * requisição que traga um token que ela não consiga validar, mesmo em rota pública.

@@ -16,7 +16,6 @@ import { EmptyState, ErrorState, LINK_BUTTON, LoadingBlock } from "../components
 import { STATUS_LABEL, StatusBadge } from "../components/StatusBadge";
 import { useClient } from "../context/ClientContext";
 import { cancelAppointment, listClientAppointments } from "../services/appointmentService";
-import { listReviewedAppointmentIds } from "../services/reviewService";
 import type { AppointmentStatus, ClientAppointment } from "../types";
 import { formatRelativeDate, isFuture } from "../utils/dates";
 import { routes } from "@/routes";
@@ -37,7 +36,6 @@ const canCancel = (item: ClientAppointment) =>
 /** Mesma regra da API (`PATCH /agendamentos/{id}/remarcar`): só pendente e antes do início. */
 const canReschedule = (item: ClientAppointment) => item.status === "requested" && isFuture(item.date, item.time);
 
-const reviewHref = (id: string) => `${routes.clientReview}?id=${encodeURIComponent(id)}`;
 
 export default function MyAppointments() {
   const { uid, email, profile } = useClient();
@@ -51,10 +49,8 @@ export default function MyAppointments() {
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; message: string } | null>(null);
 
   const appointments = useAsync(() => listClientAppointments(profile, email), `appointments:${uid}:${profile ? "p" : "n"}`, uid !== "" && profile !== null);
-  const reviewed = useAsync(() => listReviewedAppointmentIds(uid), `reviewed:${uid}`, uid !== "");
 
   const list = appointments.data ?? [];
-  const reviewedIds = new Set(reviewed.data ?? []);
   const countOf = (id: Filter) => (id === "all" ? list.length : list.filter((item) => item.status === id).length);
   const visible = filter === "all" ? list : list.filter((item) => item.status === filter);
   const details = list.find((item) => item.id === openId) ?? null;
@@ -83,14 +79,6 @@ export default function MyAppointments() {
     const link = "text-xs font-semibold hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
     return (
       <div className="flex items-center justify-end gap-3">
-        {item.status === "completed" &&
-          (reviewedIds.has(item.id) ? (
-            <span className="text-xs text-gray-400">Avaliado</span>
-          ) : (
-            <Link href={reviewHref(item.id)} className="rounded-md border border-orange-300 px-2.5 py-1 text-xs font-semibold text-orange-500 hover:bg-orange-50">
-              Avaliar
-            </Link>
-          ))}
         <button type="button" onClick={() => setOpenId(item.id)} className={`${link} text-orange-500`}>
           Ver detalhes
         </button>
@@ -251,11 +239,7 @@ export default function MyAppointments() {
                 </Button>
               </div>
             )}
-            {details.status === "completed" && !reviewedIds.has(details.id) && (
-              <Link href={reviewHref(details.id)} className={LINK_BUTTON}>
-                Avaliar atendimento
-              </Link>
-            )}
+
           </div>
         </Modal>
       )}

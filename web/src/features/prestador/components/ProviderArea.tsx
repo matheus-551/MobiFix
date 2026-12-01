@@ -12,7 +12,7 @@ import { ProviderShell } from "./ProviderShell";
 function ProviderProviders({ children }: { children: ReactNode }) {
   const { user, account } = useAuth();
   const uid = user?.uid ?? "";
-  const { data: profile, error, loading } = useAsync(() => getProviderProfile(uid), uid, uid !== "");
+  const { data: profile, error, loading, reload: reloadProfile } = useAsync(() => getProviderProfile(), uid, uid !== "");
 
   const value = useMemo<ProviderContextValue>(
     () => ({
@@ -21,9 +21,10 @@ function ProviderProviders({ children }: { children: ReactNode }) {
       profile,
       loaded: !loading,
       error: error ? getFriendlyError(error) : null,
+      reloadProfile,
       displayName: profile?.displayName ?? user?.displayName ?? "",
     }),
-    [uid, account?.email, user?.email, user?.displayName, profile, error, loading],
+    [uid, account?.email, user?.email, user?.displayName, profile, error, loading, reloadProfile],
   );
 
   return (
@@ -33,19 +34,9 @@ function ProviderProviders({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Área autenticada do prestador: guarda de rota + contexto do perfil + layout (sidebar e cabeçalho).
- * Usada por `src/app/prestador/layout.tsx`, portanto cobre /prestador e TODAS as páginas abaixo dela.
- */
 export function ProviderArea({ children }: { children: ReactNode }) {
   return (
-    // ================================================
-    // AUTENTICAÇÃO E PROTEÇÃO DE ROTAS
-    // ================================================
-    // <RequireAuth> é o guard que bloqueia /prestador/** para quem não está autenticado.
-    // Para DESATIVAR temporariamente: use a chave em `features/auth/config/routeProtection.ts`
-    // (recomendado) ou remova este wrapper (manter só <ProviderProviders>).
-    // ATENÇÃO: isso NÃO libera os endpoints protegidos da API; ver comentário em RouteGuards.tsx.
+
     <RequireAuth role="provider">
       <ProviderProviders>{children}</ProviderProviders>
     </RequireAuth>

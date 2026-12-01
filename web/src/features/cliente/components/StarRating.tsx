@@ -19,7 +19,7 @@ export function StarRow({ value, className = "h-4 w-4" }: { value: number; class
 /** Nota média + quantidade, ou aviso de que ainda não há avaliações. */
 export function RatingLine({ rating, loading }: { rating?: RatingSummary; loading?: boolean }) {
   if (loading) return <span className="h-4 w-28 animate-pulse rounded bg-gray-100" aria-hidden />;
-  if (!rating) return <span className="text-xs text-gray-400">Sem avaliações ainda</span>;
+  if (!rating) return <span className="text-xs text-gray-400">Avaliações indisponíveis</span>;
   return (
     <span className="inline-flex items-center gap-1 text-sm">
       <Star aria-hidden className="h-4 w-4 fill-amber-400 text-amber-400" />

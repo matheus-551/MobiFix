@@ -40,7 +40,6 @@ export default function ProviderHistory() {
   // GET /agendamentos/me (prestador): o histórico reúne os atendimentos concluídos e os cancelados.
   const appointments = useAsync(listProviderAppointments, `provider-appointments:${uid}`, uid !== "");
 
-  // Avaliações (Firestore): preenchem a coluna "Avaliação" e a "Taxa de Satisfação"; se falharem, ficam em "—".
   const reviews = useAsync(() => listMyReviews().catch(() => []), `provider-reviews:${uid}`, uid !== "");
   const ratingByAppointment = new Map((reviews.data ?? []).map((review) => [review.appointmentId, review.rating]));
 

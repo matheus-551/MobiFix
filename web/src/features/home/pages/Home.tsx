@@ -1,7 +1,6 @@
 import Link from "next/link";
+import { FeaturedProviders } from "../components/FeaturedProviders";
 import { routes } from "../../../routes";
-
-const orange = "#F58235";
 
 const vehicles = [
   { name: "Carro", icon: "🚘", description: "Profissionais qualificados para cuidar do seu carro." },
@@ -9,57 +8,6 @@ const vehicles = [
   { name: "Caminhão", icon: "🚚", description: "Manutenção para veículos de carga." },
   { name: "Van", icon: "🚐", description: "Cuidado para vans e utilitários." },
   { name: "Ônibus", icon: "🚌", description: "Soluções para veículos de transporte." },
-];
-
-const providers = [
-  {
-    name: "Oficina Mecânica Rodovia Sul",
-    category: "MECÂNICA GERAL",
-    description: "Especialistas em freios e manutenção preventiva.",
-    rating: "4,9",
-    reviews: "128 avaliações",
-    location: "Recife, PE",
-    image:
-      "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    name: "Moto Express Serviços",
-    category: "ESPECIALISTA EM MOTOS",
-    description: "Serviços completos para sua moto, com cuidado e agilidade.",
-    rating: "4,8",
-    reviews: "96 avaliações",
-    location: "Recife, PE",
-    image:
-      "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    name: "Truck Diesel Sul",
-    category: "DIESEL E PESADOS",
-    description: "Diagnóstico e manutenção para veículos pesados.",
-    rating: "4,7",
-    reviews: "74 avaliações",
-    location: "Recife, PE",
-    image:
-      "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=800&q=80",
-  },
-];
-
-const testimonials = [
-  {
-    name: "Carla Duarte",
-    initials: "CD",
-    text: "Encontrei uma oficina perto de casa com atendimento excelente. Foi rápido e sem complicação.",
-  },
-  {
-    name: "Marcos Costa",
-    initials: "MC",
-    text: "Gostei da ideia de poder conhecer os profissionais e comparar as opções antes de escolher.",
-  },
-  {
-    name: "Roberto Silva",
-    initials: "RS",
-    text: "Uma ótima ideia para encontrar profissionais automotivos em um só lugar.",
-  },
 ];
 
 function SectionTitle({
@@ -296,95 +244,10 @@ export default function Home() {
         <div className="mx-auto max-w-7xl">
           <SectionTitle
             eyebrow="Destaques"
-            title="Prestadores melhor avaliados"
+            title="Conheça os prestadores cadastrados"
           />
 
-          <div className="grid gap-6 md:grid-cols-3">
-            {providers.map((provider) => (
-              <article
-                key={provider.name}
-                className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
-              >
-                <img
-                  src={provider.image}
-                  alt={`Foto ilustrativa de ${provider.name}`}
-                  className="h-52 w-full object-cover"
-                />
-
-                <div className="p-5">
-                  <span className="text-[10px] font-extrabold tracking-wider text-orange-500">
-                    {provider.category}
-                  </span>
-
-                  <h3 className="mt-2 text-base font-bold text-gray-800">
-                    {provider.name}
-                  </h3>
-
-                  <p className="mt-2 min-h-10 text-sm leading-5 text-gray-500">
-                    {provider.description}
-                  </p>
-
-                  <div className="mt-4 flex items-center gap-2 text-sm">
-                    <span className="text-orange-500">★</span>
-                    <strong>{provider.rating}</strong>
-                    <span className="text-gray-400">{provider.reviews}</span>
-                  </div>
-
-                  <p className="mt-2 text-xs text-gray-500">
-                    📍 {provider.location}
-                  </p>
-
-                  <Link
-                    href={routes.clientSearch}
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
-                  >
-                    Ver perfil e agendar <span>↗</span>
-                  </Link>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* DEPOIMENTOS */}
-      <section className="bg-gray-50 px-5 py-20 lg:px-10">
-        <div className="mx-auto max-w-7xl">
-          <SectionTitle
-            eyebrow="Depoimentos"
-            title="O que dizem os nossos clientes"
-          />
-
-          <div className="grid gap-5 md:grid-cols-3">
-            {testimonials.map((testimonial) => (
-              <article
-                key={testimonial.name}
-                className="rounded-xl border border-gray-100 bg-white p-6"
-              >
-                <div className="text-lg tracking-widest text-orange-500">
-                  ★★★★★
-                </div>
-
-                <p className="mt-4 text-sm leading-6 text-gray-600">
-                  “{testimonial.text}”
-                </p>
-
-                <div className="mt-6 flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700">
-                    {testimonial.initials}
-                  </span>
-                  <div>
-                    <strong className="block text-sm text-gray-800">
-                      {testimonial.name}
-                    </strong>
-                    <span className="text-xs text-gray-400">
-                      Cliente MobiFix
-                    </span>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          <FeaturedProviders />
         </div>
       </section>
 
