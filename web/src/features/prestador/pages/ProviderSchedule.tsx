@@ -26,14 +26,11 @@ interface DayConfig {
 }
 
 /** Valores iniciais iguais à geração automática da API (seg–sex, 08h–18h, 3 vagas). */
-const INITIAL_DAYS: DayConfig[] = [
-  { enabled: true, start: 8, end: 18 },
-  { enabled: true, start: 8, end: 18 },
-  { enabled: true, start: 8, end: 18 },
-  { enabled: true, start: 8, end: 18 },
-  { enabled: true, start: 8, end: 18 },
-  { enabled: false, start: 8, end: 12 },
-];
+const INITIAL_DAYS: DayConfig[] = CONFIG_DAYS.map((_, index) => ({
+  enabled: index < 5,
+  start: 8,
+  end: index < 5 ? 18 : 12,
+}));
 
 function startOfWeek(date: Date): Date {
   const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
