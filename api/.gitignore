@@ -38,3 +38,10 @@ build/
 .env.*
 *firebase-adminsdk*.json
 *service-account*.json
+
+# Configuracao privada de publicacao
+/deploy/aws/api.env
+/deploy/aws/firebase.json
+*.pem
+*.key
+/deploy/aws/tests/__pycache__/

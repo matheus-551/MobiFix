@@ -33,6 +33,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -75,7 +76,8 @@ class AgendamentoConcorrenciaPostgresTest {
     void preparar() {
         tipo = tipos.listarTodos().getFirst().id();
         especialidade = especialidades.listarTodos().getFirst().id();
-        dia = LocalDate.now(ZoneId.of("America/Sao_Paulo")).plusDays(2);
+        // O cadastro do perfil gera o proximo mes; use outro mes para criar horarios manuais.
+        dia = YearMonth.now(ZoneId.of("America/Sao_Paulo")).plusMonths(2).atDay(2);
     }
 
     private Usuario conta(TipoUsuario tipo) {

@@ -1,0 +1,30 @@
+server:
+  address: 127.0.0.1
+  port: 8080
+  forward-headers-strategy: framework
+  shutdown: graceful
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  jpa:
+    properties:
+      hibernate:
+        format_sql: false
+
+logging:
+  level:
+    org.hibernate.SQL: WARN
+
+app:
+  firebase:
+    project-id: ${FIREBASE_PROJECT_ID}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
