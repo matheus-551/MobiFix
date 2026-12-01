@@ -1,8 +1,6 @@
 # MobiFix Web
 
-Frontend Next.js para clientes e prestadores. Esta release temporária reúne as branches `unificando_api_front` e `unificando_branch_prestador_cliente_api` sobre a `develop` atualizada. A primeira já estava contida na segunda.
-
-Branch de trabalho: `release/web-vercel-temporaria`. Os ajustes ficam exclusivamente nela; API e mobile não foram alterados.
+Frontend Next.js para clientes e prestadores, integrado à API Spring Boot. A produção na Vercel usa a branch `main`. Novas alterações partem da `develop` e seguem o fluxo de pull request antes de chegar à produção.
 
 ## Executar localmente
 
@@ -27,7 +25,7 @@ O navegador chama `/api/v1/*` no próprio site. O proxy Next.js encaminha o toke
 
 O cadastro só informa sucesso após registrar o usuário na API. O prestador também envia o perfil profissional, endereço completo e IDs reais dos catálogos. A conta não é apagada automaticamente do Firebase quando a API falha: um erro de rede pode ocorrer depois de o banco já ter confirmado a gravação. Retome o cadastro com a mesma sessão e e-mail.
 
-Avaliações e notificações aparecem como indisponíveis, pois a API publicada ainda não oferece esses recursos. Não há gravações de dados de negócio no Firestore. Arquivos antigos de regras e geradores do Firebase não participam da execução desta release.
+Avaliações e notificações aparecem como indisponíveis, pois a API publicada ainda não oferece esses recursos. Não há gravações de dados de negócio no Firestore. Arquivos antigos de regras e geradores do Firebase não participam da execução desta versão.
 
 Não coloque a chave privada do Firebase Admin, o JSON de conta de serviço, senha do banco ou chave SSH no frontend. A configuração `NEXT_PUBLIC_FIREBASE_*` é a configuração pública do SDK web, não a conta de serviço usada na EC2.
 
@@ -46,8 +44,8 @@ Os testes cobrem regras sensíveis de acesso/sincronização do usuário e o enc
 
 ## Publicar na Vercel
 
-Use o diretório raiz `web`, framework Next.js, Node.js 22, instalação `npm ci` e build `npm run build`. Configure a branch de produção como `release/web-vercel-temporaria` e cadastre as variáveis antes da publicação.
+Use o diretório raiz `web`, framework Next.js, Node.js 22, instalação `npm ci` e build `npm run build`. Configure a branch de produção como `main` e cadastre as variáveis antes da publicação.
 
-Consulte [o guia da release](docs/release-vercel.md) para configuração, limites verificados e testes manuais.
+Consulte [o guia de publicação](docs/release-vercel.md) para configuração, limites verificados e testes manuais.
 
-O Actions em `.github/workflows/deploy-web.yml` valida esta release e publica na Vercel após os testes, quando `VERCEL_DEPLOY_ENABLED=true` e os três secrets Vercel estiverem cadastrados. O guia descreve a primeira configuração. O deploy da API permanece independente.
+O Actions em `.github/workflows/deploy-web.yml` valida pull requests para `develop` e `main` e publica pushes da `main` na Vercel após os testes, quando `VERCEL_DEPLOY_ENABLED=true` e os três secrets Vercel estiverem cadastrados. O guia descreve a primeira configuração. O deploy da API permanece independente.
