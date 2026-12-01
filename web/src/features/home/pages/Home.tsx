@@ -1,7 +1,6 @@
 import Link from "next/link";
+import { FeaturedProviders } from "../components/FeaturedProviders";
 import { routes } from "../../../routes";
-
-const orange = "#F58235";
 
 const vehicles = [
   { name: "Carro", icon: "🚘", description: "Profissionais qualificados para cuidar do seu carro." },
@@ -9,57 +8,6 @@ const vehicles = [
   { name: "Caminhão", icon: "🚚", description: "Manutenção para veículos de carga." },
   { name: "Van", icon: "🚐", description: "Cuidado para vans e utilitários." },
   { name: "Ônibus", icon: "🚌", description: "Soluções para veículos de transporte." },
-];
-
-const providers = [
-  {
-    name: "Oficina Mecânica Rodovia Sul",
-    category: "MECÂNICA GERAL",
-    description: "Especialistas em freios e manutenção preventiva.",
-    rating: "4,9",
-    reviews: "128 avaliações",
-    location: "Recife, PE",
-    image:
-      "https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    name: "Moto Express Serviços",
-    category: "ESPECIALISTA EM MOTOS",
-    description: "Serviços completos para sua moto, com cuidado e agilidade.",
-    rating: "4,8",
-    reviews: "96 avaliações",
-    location: "Recife, PE",
-    image:
-      "https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=800&q=80",
-  },
-  {
-    name: "Truck Diesel Sul",
-    category: "DIESEL E PESADOS",
-    description: "Diagnóstico e manutenção para veículos pesados.",
-    rating: "4,7",
-    reviews: "74 avaliações",
-    location: "Recife, PE",
-    image:
-      "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=800&q=80",
-  },
-];
-
-const testimonials = [
-  {
-    name: "Carla Duarte",
-    initials: "CD",
-    text: "Encontrei uma oficina perto de casa com atendimento excelente. Foi rápido e sem complicação.",
-  },
-  {
-    name: "Marcos Costa",
-    initials: "MC",
-    text: "Gostei da ideia de poder conhecer os profissionais e comparar as opções antes de escolher.",
-  },
-  {
-    name: "Roberto Silva",
-    initials: "RS",
-    text: "Uma ótima ideia para encontrar profissionais automotivos em um só lugar.",
-  },
 ];
 
 function SectionTitle({
@@ -126,12 +74,12 @@ export default function Home() {
               Login
             </Link>
 
-            <button
-              type="button"
+            <Link
+              href={routes.signup}
               className="rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-orange-600"
             >
               Cadastre-se
-            </button>
+            </Link>
           </div>
         </div>
       </header>
@@ -187,12 +135,13 @@ export default function Home() {
               </select>
             </div>
 
-            <button
-              type="button"
+            {/* Área do cliente é privada: visitante é levado ao login pelo guard (RouteGuards.tsx). */}
+            <Link
+              href={routes.clientSearch}
               className="flex items-center justify-center gap-2 rounded-lg bg-orange-500 px-7 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
             >
               🔍 Buscar
-            </button>
+            </Link>
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
@@ -200,13 +149,13 @@ export default function Home() {
               Buscas populares:
             </span>
             {vehicles.map((vehicle) => (
-              <button
-                type="button"
+              <Link
+                href={routes.clientSearch}
                 key={vehicle.name}
-                className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-gray-700 transition hover:bg-orange-100"
+                className="inline-block rounded-full bg-white px-4 py-2 text-xs font-semibold text-gray-700 transition hover:bg-orange-100"
               >
                 {vehicle.icon} {vehicle.name}
-              </button>
+              </Link>
             ))}
           </div>
         </div>
@@ -270,8 +219,8 @@ export default function Home() {
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {vehicles.map((vehicle) => (
-              <button
-                type="button"
+              <Link
+                href={routes.clientSearch}
                 key={vehicle.name}
                 className="flex flex-col items-center rounded-xl border border-gray-100 bg-white px-4 py-7 text-center transition hover:border-orange-200 hover:shadow-md"
               >
@@ -284,7 +233,7 @@ export default function Home() {
                 <span className="mt-2 text-xs leading-5 text-gray-500">
                   {vehicle.description}
                 </span>
-              </button>
+              </Link>
             ))}
           </div>
         </div>
@@ -295,95 +244,10 @@ export default function Home() {
         <div className="mx-auto max-w-7xl">
           <SectionTitle
             eyebrow="Destaques"
-            title="Prestadores melhor avaliados"
+            title="Conheça os prestadores cadastrados"
           />
 
-          <div className="grid gap-6 md:grid-cols-3">
-            {providers.map((provider) => (
-              <article
-                key={provider.name}
-                className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl"
-              >
-                <img
-                  src={provider.image}
-                  alt={`Foto ilustrativa de ${provider.name}`}
-                  className="h-52 w-full object-cover"
-                />
-
-                <div className="p-5">
-                  <span className="text-[10px] font-extrabold tracking-wider text-orange-500">
-                    {provider.category}
-                  </span>
-
-                  <h3 className="mt-2 text-base font-bold text-gray-800">
-                    {provider.name}
-                  </h3>
-
-                  <p className="mt-2 min-h-10 text-sm leading-5 text-gray-500">
-                    {provider.description}
-                  </p>
-
-                  <div className="mt-4 flex items-center gap-2 text-sm">
-                    <span className="text-orange-500">★</span>
-                    <strong>{provider.rating}</strong>
-                    <span className="text-gray-400">{provider.reviews}</span>
-                  </div>
-
-                  <p className="mt-2 text-xs text-gray-500">
-                    📍 {provider.location}
-                  </p>
-
-                  <button
-                    type="button"
-                    className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-4 py-3 text-sm font-bold text-white transition hover:bg-orange-600"
-                  >
-                    Ver perfil e agendar <span>↗</span>
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* DEPOIMENTOS */}
-      <section className="bg-gray-50 px-5 py-20 lg:px-10">
-        <div className="mx-auto max-w-7xl">
-          <SectionTitle
-            eyebrow="Depoimentos"
-            title="O que dizem os nossos clientes"
-          />
-
-          <div className="grid gap-5 md:grid-cols-3">
-            {testimonials.map((testimonial) => (
-              <article
-                key={testimonial.name}
-                className="rounded-xl border border-gray-100 bg-white p-6"
-              >
-                <div className="text-lg tracking-widest text-orange-500">
-                  ★★★★★
-                </div>
-
-                <p className="mt-4 text-sm leading-6 text-gray-600">
-                  “{testimonial.text}”
-                </p>
-
-                <div className="mt-6 flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-orange-100 text-xs font-bold text-orange-700">
-                    {testimonial.initials}
-                  </span>
-                  <div>
-                    <strong className="block text-sm text-gray-800">
-                      {testimonial.name}
-                    </strong>
-                    <span className="text-xs text-gray-400">
-                      Cliente MobiFix
-                    </span>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          <FeaturedProviders />
         </div>
       </section>
 
@@ -431,7 +295,7 @@ export default function Home() {
           <div>
             <h3 className="mb-4 text-sm font-bold text-white">Para prestadores</h3>
             <ul className="space-y-3 text-sm text-gray-400">
-              <li><a href="#contato" className="hover:text-orange-500">Cadastre sua oficina</a></li>
+              <li><Link href={routes.providerSignup} className="hover:text-orange-500">Cadastre sua oficina</Link></li>
               <li><a href="#contato" className="hover:text-orange-500">Planos</a></li>
               <li><a href="#contato" className="hover:text-orange-500">Suporte</a></li>
             </ul>
@@ -440,8 +304,8 @@ export default function Home() {
           <div>
             <h3 className="mb-4 text-sm font-bold text-white">Segurança e ajuda</h3>
             <ul className="space-y-3 text-sm text-gray-400">
-              <li><a href="#contato" className="hover:text-orange-500">Política de privacidade</a></li>
-              <li><a href="#contato" className="hover:text-orange-500">Termos de uso</a></li>
+              <li><Link href={routes.privacy} className="hover:text-orange-500">Política de privacidade</Link></li>
+              <li><Link href={routes.terms} className="hover:text-orange-500">Termos de uso</Link></li>
               <li><a href="#contato" className="hover:text-orange-500">Fale conosco</a></li>
             </ul>
           </div>
