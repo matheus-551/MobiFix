@@ -742,4 +742,88 @@ class AgendamentoPostgresTest {
                 .andExpect(status().is(422));
         assertEquals(0, reservas.countByHorario_Id(destino.id()));
     }
+
+    @Test
+    void variosServicosMantemUmaReservaEDadosNosDetalhes() throws Exception {
+        Long segunda =
+                especialidades.listarTodos().stream()
+                        .map(item -> item.id())
+                        .filter(id -> !id.equals(especialidade))
+                        .findFirst()
+                        .orElseThrow();
+        perfis.salvar(
+                new PerfilPrestador(
+                        perfil.id(),
+                        profissional.id(),
+                        "Oficina",
+                        null,
+                        perfil.endereco(),
+                        Set.of(tipo),
+                        Set.of(especialidade, segunda)));
+        String corpo =
+                """
+                {"veiculoId":"%s","horarioId":"%s","especialidadeIds":[%d,%d],"descricaoProblema":" Ruído nos freios "}
+                """
+                        .formatted(veiculo.id(), horario.id(), especialidade, segunda);
+        mvc.perform(
+                        post("/api/v1/agendamentos")
+                                .header("Authorization", "Bearer cliente")
+                                .contentType("application/json")
+                                .content(corpo))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.especialidadeIds.length()").value(2))
+                .andExpect(jsonPath("$.especialidadeIds[0]").value(especialidade.intValue()))
+                .andExpect(jsonPath("$.descricaoProblema").value("Ruído nos freios"));
+        var reserva = agendamentos.listarMeus(cliente.firebaseId(), 0, 20).content().getFirst();
+        entityManager.flush();
+        entityManager.clear();
+
+        var salvo = agendamentos.consultar(profissional.firebaseId(), reserva.id());
+        assertEquals(Set.of(especialidade, segunda), Set.copyOf(salvo.especialidadeIds()));
+        assertEquals("Ruído nos freios", salvo.descricaoProblema());
+        assertEquals("Ana Silva", salvo.clienteNome());
+        assertEquals("Uno", salvo.veiculoModelo());
+        assertNotNull(salvo.veiculoTipo());
+        assertEquals(1, reservas.countByHorario_Id(horario.id()));
+        var confirmado = agendamentos.confirmar(profissional.firebaseId(), reserva.id());
+        assertEquals(salvo.especialidadeIds(), confirmado.especialidadeIds());
+        assertEquals(salvo.descricaoProblema(), confirmado.descricaoProblema());
+    }
+
+    @Test
+    void permiteMoverHorarioLivreMasPreservaHorariosComVinculos() {
+        var movido =
+                agenda.atualizar(
+                        profissional.firebaseId(),
+                        horario.id(),
+                        new AtualizarHorarioCommand(
+                                3, false, horario.data().plusDays(1), LocalTime.of(14, 30)));
+        assertEquals(LocalTime.of(14, 30), movido.horaInicio());
+        agendamentos.criar(cliente.firebaseId(), command(veiculo));
+        assertThrows(
+                br.com.edu.ifpe.mobifix.api.agenda.application.exception.RegraAgendaException.class,
+                () ->
+                        agenda.atualizar(
+                                profissional.firebaseId(),
+                                horario.id(),
+                                new AtualizarHorarioCommand(
+                                        3, false, movido.data().plusDays(1), movido.horaInicio())));
+        var bloqueado =
+                agenda.atualizar(
+                        profissional.firebaseId(),
+                        horario.id(),
+                        new AtualizarHorarioCommand(3, true));
+        assertTrue(bloqueado.bloqueado());
+        assertEquals(movido.data(), bloqueado.data());
+    }
+
+    @Test
+    void consultaAgendamentoLegadoSemLinhaNaNovaAssociacao() {
+        var reserva = agendamentos.criar(cliente.firebaseId(), command(veiculo));
+        jdbc.update("delete from agendamento_especialidade where agendamento_id = ?", reserva.id());
+        entityManager.clear();
+        var legado = agendamentos.consultar(cliente.firebaseId(), reserva.id());
+        assertEquals(java.util.List.of(especialidade), legado.especialidadeIds());
+        assertEquals("", legado.descricaoProblema());
+    }
 }

@@ -3,6 +3,7 @@ package br.com.edu.ifpe.mobifix.api.agendamento.domain.model;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
 public record Agendamento(
@@ -23,7 +24,12 @@ public record Agendamento(
         Instant concluidoEm,
         UUID concluidoPor,
         Instant remarcadoEm,
-        UUID remarcadoPor) {
+        UUID remarcadoPor,
+        List<Long> especialidadeIds,
+        String descricaoProblema,
+        String clienteNome,
+        String veiculoTipo,
+        String veiculoModelo) {
     public Agendamento {
         if (id == null
                 || clienteId == null
@@ -39,6 +45,54 @@ public record Agendamento(
             throw new IllegalArgumentException(
                     "Os vínculos, data, horário, status e instante de criação são obrigatórios.");
         }
+        especialidadeIds =
+                especialidadeIds == null ? List.of(especialidadeId) : List.copyOf(especialidadeIds);
+        descricaoProblema = descricaoProblema == null ? "" : descricaoProblema;
+    }
+
+    public Agendamento(
+            UUID id,
+            UUID clienteId,
+            UUID prestadorId,
+            UUID veiculoId,
+            UUID horarioId,
+            Long especialidadeId,
+            LocalDate data,
+            LocalTime horaInicio,
+            StatusAgendamento status,
+            Instant criadoEm,
+            Instant confirmadoEm,
+            UUID confirmadoPor,
+            Instant canceladoEm,
+            UUID canceladoPor,
+            Instant concluidoEm,
+            UUID concluidoPor,
+            Instant remarcadoEm,
+            UUID remarcadoPor) {
+        this(
+                id,
+                clienteId,
+                prestadorId,
+                veiculoId,
+                horarioId,
+                especialidadeId,
+                data,
+                horaInicio,
+                status,
+                criadoEm,
+                confirmadoEm,
+                confirmadoPor,
+                canceladoEm,
+                canceladoPor,
+                concluidoEm,
+                concluidoPor,
+                remarcadoEm,
+                remarcadoPor,
+                null,
+                null,
+                null,
+                null,
+                null);
     }
 
     public Agendamento(
@@ -73,6 +127,45 @@ public record Agendamento(
                 null);
     }
 
+    public Agendamento(
+            UUID id,
+            UUID clienteId,
+            UUID prestadorId,
+            UUID veiculoId,
+            UUID horarioId,
+            Long especialidadeId,
+            LocalDate data,
+            LocalTime horaInicio,
+            StatusAgendamento status,
+            Instant criadoEm,
+            List<Long> especialidadeIds,
+            String descricaoProblema) {
+        this(
+                id,
+                clienteId,
+                prestadorId,
+                veiculoId,
+                horarioId,
+                especialidadeId,
+                data,
+                horaInicio,
+                status,
+                criadoEm,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                especialidadeIds,
+                descricaoProblema,
+                null,
+                null,
+                null);
+    }
+
     public Agendamento registrarStatus(
             StatusAgendamento novoStatus, UUID responsavel, Instant instante) {
         return new Agendamento(
@@ -93,7 +186,12 @@ public record Agendamento(
                 novoStatus == StatusAgendamento.CONCLUIDO ? instante : concluidoEm,
                 novoStatus == StatusAgendamento.CONCLUIDO ? responsavel : concluidoPor,
                 remarcadoEm,
-                remarcadoPor);
+                remarcadoPor,
+                especialidadeIds,
+                descricaoProblema,
+                clienteNome,
+                veiculoTipo,
+                veiculoModelo);
     }
 
     public Agendamento remarcar(
@@ -120,6 +218,11 @@ public record Agendamento(
                 concluidoEm,
                 concluidoPor,
                 instante,
-                responsavel);
+                responsavel,
+                especialidadeIds,
+                descricaoProblema,
+                clienteNome,
+                veiculoTipo,
+                veiculoModelo);
     }
 }

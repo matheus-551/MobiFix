@@ -16,16 +16,23 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import org.hibernate.annotations.BatchSize;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Entity
@@ -44,7 +51,8 @@ import java.util.UUID;
         })
 public class AgendamentoEntity {
 
-    @Id private UUID id;
+    @Id
+    private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "cliente_id", nullable = false)
@@ -65,6 +73,24 @@ public class AgendamentoEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "especialidade_id", nullable = false)
     private EspecialidadeEntity especialidade;
+
+    @ManyToMany
+    @BatchSize(size = 100)
+    @JoinTable(
+            name = "agendamento_especialidade",
+            joinColumns = @JoinColumn(name = "agendamento_id"),
+            inverseJoinColumns = @JoinColumn(name = "especialidade_id"),
+            uniqueConstraints =
+                    @UniqueConstraint(columnNames = {"agendamento_id", "especialidade_id"}))
+    private Set<EspecialidadeEntity> especialidades = new LinkedHashSet<>();
+
+    @Column(name = "descricao_problema", length = 2000)
+    private String descricaoProblema;
+
+    public void definirServicos(Set<EspecialidadeEntity> especialidades, String descricaoProblema) {
+        this.especialidades = new LinkedHashSet<>(especialidades);
+        this.descricaoProblema = descricaoProblema;
+    }
 
     @Column(nullable = false)
     private LocalDate data;
