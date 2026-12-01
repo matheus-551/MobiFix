@@ -49,3 +49,5 @@ Os testes cobrem regras sensíveis de acesso/sincronização do usuário e o enc
 Use o diretório raiz `web`, framework Next.js, Node.js 22, instalação `npm ci` e build `npm run build`. Configure a branch de produção como `release/web-vercel-temporaria` e cadastre as variáveis antes da publicação.
 
 Consulte [o guia da release](docs/release-vercel.md) para configuração, limites verificados e testes manuais.
+
+O Actions em `.github/workflows/deploy-web.yml` valida esta release e publica na Vercel após os testes, quando `VERCEL_DEPLOY_ENABLED=true` e os três secrets Vercel estiverem cadastrados. O guia descreve a primeira configuração. O deploy da API permanece independente.
