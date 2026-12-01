@@ -122,7 +122,7 @@ Nao gere essa confianca com um `ssh-keyscan` nao verificado durante o workflow. 
 
 ## 6. Permissao temporaria AWS e configuracao do GitHub
 
-Na AWS IAM, configure o provedor OIDC `https://token.actions.githubusercontent.com` com audience `sts.amazonaws.com`. Crie uma role com os modelos `github-trust-policy.json.example` e `github-permissions-policy.json.example`. Substitua ACCOUNT_ID, REGION e SECURITY_GROUP_ID. Confira tambem o repositorio: o modelo autoriza somente `matheus-551/MobiFix`, branch `main`.
+Na AWS IAM, configure o provedor OIDC `https://token.actions.githubusercontent.com` com audience `sts.amazonaws.com`. Crie uma role com os modelos `github-trust-policy.json.example` e `github-permissions-policy.json.example`. Substitua ACCOUNT_ID, REGION e SECURITY_GROUP_ID. Confira tambem o repositorio: o modelo autoriza somente `matheus-551/MobiFix`, branch `main`. Como este repositorio foi criado apos 15/07/2026, o subject padrao inclui os IDs imutaveis do proprietario e do repositorio: `repo:matheus-551@71947546/MobiFix@1372214930:ref:refs/heads/main`. Se utilizar outro repositorio ou personalizar o subject OIDC no GitHub, ajuste essa condicao; nao substitua a restricao da branch por um curinga.
 
 A role somente abre/remove regras no Security Group dedicado; nao inicia EC2, nao acessa banco, nao le o JSON e nao permite deploy de outras branches. Nao salve access keys AWS de longa duracao no GitHub. Esse fluxo nao usa GitHub Environment, pois isso mudaria o subject OIDC da trust policy.
 

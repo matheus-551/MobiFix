@@ -10,7 +10,7 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:matheus-551/MobiFix:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub": "repo:matheus-551@71947546/MobiFix@1372214930:ref:refs/heads/main"
         }
       }
     }
