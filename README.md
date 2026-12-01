@@ -1,5 +1,3 @@
-# MobiFix -
-
 Usuários MOBFIX
 
 ===
