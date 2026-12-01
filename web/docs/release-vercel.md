@@ -1,17 +1,16 @@
-# Release web temporária na Vercel
+# Publicação do frontend em produção na Vercel
 
-## Origem e escopo
+## Origem e fluxo
 
-- Base: `origin/develop` em `36d0f74`, atualizada antes da criação da branch.
-- Branch: `release/web-vercel-temporaria`.
-- Integração: `unificando_branch_prestador_cliente_api` em `9935c85`, que já contém `unificando_api_front` em `5704d13`.
-- Os ajustes adicionais são exclusivos desta release. Não há alterações nos projetos API ou mobile, nem merge desta release na `develop` ou `main`.
+O frontend foi integrado pelas branches `unificando_api_front` e `unificando_branch_prestador_cliente_api`, reunidas inicialmente em `release/web-vercel-temporaria`. A release já foi incorporada à `develop` e à `main`.
+
+A produção usa a `main`. Novos ajustes partem da `develop`, passam por pull request e chegam à `main` após aprovação. Os projetos API e mobile permanecem separados; cada deploy observa somente os caminhos do respectivo projeto.
 
 ## Configurar o projeto
 
 1. Importe o monorepo na Vercel e selecione **Root Directory: web**.
 2. Use Next.js, Node.js 22, Install Command `npm ci`, Build Command `npm run build` e diretório de saída padrão do framework. Não configure exportação estática: o proxy da API precisa executar no servidor.
-3. Configure **Production Branch: release/web-vercel-temporaria**. Não publique uma branch diferente que ainda contenha as integrações antigas.
+3. Configure **Production Branch: main**.
 4. Cadastre as variáveis abaixo em Production e, se usar previews, também em Preview. Publicações já existentes precisam ser reconstruídas após mudanças.
 5. No Firebase Authentication, habilite E-mail/senha e adicione o domínio real fornecido pela Vercel em **Settings > Authorized domains**. Inclua separadamente os previews que serão usados para testar links de e-mail. Mantenha o `authDomain` original indicado pela configuração do aplicativo Firebase.
 6. Publique e execute o roteiro abaixo. A API e a EC2 precisam estar ligadas.
@@ -26,9 +25,9 @@
 | `NEXT_PUBLIC_EMAIL_VERIFICATION_ENABLED` | `true` |
 | `NEXT_PUBLIC_ROUTE_PROTECTION_ENABLED` | `true` |
 
-Storage bucket e messaging sender ID são opcionais nesta release. Não defina `NEXT_PUBLIC_API_BASE_URL`: as chamadas devem usar o proxy na mesma origem. Não adicione JSON de serviço Firebase, credenciais AWS ou senha PostgreSQL à Vercel.
+Storage bucket e messaging sender ID são opcionais nesta versão. Não defina `NEXT_PUBLIC_API_BASE_URL`: as chamadas devem usar o proxy na mesma origem. Não adicione JSON de serviço Firebase, credenciais AWS ou senha PostgreSQL à Vercel.
 
-A publicação automática desta release é controlada pelo GitHub Actions. O arquivo `web/vercel.json` desativa os deploys disparados diretamente pela integração Git da Vercel, evitando publicação duplicada ou anterior aos testes. Essa configuração se aplica aos commits que contêm esse arquivo. Após importar o projeto, desconecte a integração Git em Settings > Git se quiser impedir também previews originados de outras branches antigas do monorepo; o Actions publica pelo ID do projeto e continua funcionando.
+A publicação automática do frontend é controlada pelo GitHub Actions. O arquivo `web/vercel.json` desativa os deploys disparados diretamente pela integração Git da Vercel, evitando publicação duplicada ou anterior aos testes. Essa configuração se aplica aos commits que contêm esse arquivo. Após importar o projeto, desconecte a integração Git em Settings > Git se quiser impedir também previews originados de outras branches antigas do monorepo; o Actions publica pelo ID do projeto e continua funcionando.
 
 Referências oficiais: [configuração do build](https://vercel.com/docs/builds/configure-a-build), [variáveis de ambiente](https://vercel.com/docs/environment-variables) e [ambientes de publicação](https://vercel.com/docs/deployments/environments).
 
@@ -72,7 +71,7 @@ As páginas privadas são renderizadas inicialmente com a proteção de sessão;
 
 A release atualiza Next.js e eslint-config-next para 16.4.6 e fixa a dependência transitiva `@grpc/grpc-js` em 1.14.7 por meio de `overrides`, removendo os avisos de segurança encontrados na árvore anterior. O SDK Firebase permanece na mesma versão principal.
 
-## Verificações executadas nesta release
+## Verificações executadas nesta versão
 
 - Lint e TypeScript: sem erros.
 - Testes de autenticação e sincronização de usuário: 30 aprovados.
@@ -83,13 +82,13 @@ A release atualiza Next.js e eslint-config-next para 16.4.6 e fixa a dependênci
 
 ## GitHub Actions
 
-O workflow `.github/workflows/deploy-web.yml` valida alterações em `web/**` ou no próprio workflow, feitas na branch `release/web-vercel-temporaria`. Pull requests direcionados a essa branch executam somente as verificações. A publicação exige um push nessa branch, testes aprovados e a variável `VERCEL_DEPLOY_ENABLED=true`.
+O workflow `.github/workflows/deploy-web.yml` valida alterações em `web/**` ou no próprio workflow, feitas na branch `main`. Pull requests direcionados à `develop` ou à `main` executam somente as verificações. A publicação exige um push na `main` (ou execução manual selecionando `main`), testes aprovados e a variável `VERCEL_DEPLOY_ENABLED=true`. Alterações somente em API ou mobile não disparam publicação automática do frontend.
 
 O deploy da API permanece separado e continua restrito à branch `main` e a alterações em `api/**`. Não é necessário alterar permissões AWS, banco ou serviço na EC2.
 
 ### Primeira configuração
 
-1. Entre na Vercel com sua conta e importe o repositório `matheus-551/MobiFix`. Para selecionar a release desde o início, use `https://github.com/matheus-551/MobiFix/tree/release/web-vercel-temporaria` na importação por URL. Confirme a branch no formulário antes de publicar.
+1. Entre na Vercel com sua conta e importe o repositório `matheus-551/MobiFix`. Selecione a `main` e confirme Root Directory `web` no formulário antes de publicar.
 2. Nome sugerido: `mobifix-web` (pode ser ajustado se estiver ocupado). Root Directory: `web`. Framework: Next.js. Node.js: 22. Install Command: `npm ci`. Build Command: `npm run build`. Output Directory: padrão do framework.
 3. Antes da primeira publicação, adicione as variáveis da tabela deste guia no ambiente Production, usando a configuração pública do aplicativo Firebase do mesmo projeto da API. O build na Vercel recusa configurações sem os quatro campos Firebase obrigatórios ou sem uma API HTTPS pública. Não use valores fictícios nem o JSON de conta de serviço.
 4. Faça a primeira publicação pelo painel e confirme o endereço `.vercel.app`. Adicione esse domínio aos domínios autorizados do Firebase Authentication e teste o login.
@@ -113,8 +112,8 @@ Escolha o projeto existente, sem criar outro. Não execute a CLI de dentro de `w
 | `VERCEL_PROJECT_ID` | `projectId` do frontend |
 
 8. Somente após concluir os passos acima, em **Variables**, cadastre `VERCEL_DEPLOY_ENABLED` com valor `true`. Sem essa variável, o Actions valida o frontend e pula a publicação.
-9. Em **Actions > Validar e publicar Web na Vercel**, abra a execução da branch release e use **Re-run all jobs**, ou envie uma nova alteração no frontend nessa mesma branch. Confirme os dois jobs verdes e a URL no resumo do job de publicação.
+9. Em **Actions > Validar e publicar Web na Vercel**, use **Run workflow**, selecione `main` e execute. Alternativamente, publique uma alteração em `web` na `main` pelo fluxo de pull request. Confirme os dois jobs verdes e a URL no resumo do job de publicação.
 
 As variáveis Firebase e `API_URL` ficam na Vercel. O workflow baixa a configuração de Production com `vercel pull`, compila com essas variáveis e envia o artefato com `--prebuilt`. Não há uma segunda compilação remota. Os comandos Vercel executam na raiz do monorepo e usam Root Directory `web` do projeto.
 
-Para pausar novas publicações, altere `VERCEL_DEPLOY_ENABLED` para `false`; isso não retira a versão já publicada do ar. Quando a release temporária for encerrada, revise a branch do workflow antes de migrar o deploy para outra branch.
+Para pausar novas publicações, altere `VERCEL_DEPLOY_ENABLED` para `false`; isso não retira a versão já publicada do ar. A execução manual também verifica a branch: nenhuma outra branch pode publicar em produção por esse workflow.

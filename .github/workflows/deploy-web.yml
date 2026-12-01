@@ -2,15 +2,17 @@ name: Validar e publicar Web na Vercel
 
 on:
   push:
-    branches: [release/web-vercel-temporaria]
+    branches: [main]
     paths:
       - 'web/**'
       - '.github/workflows/deploy-web.yml'
   pull_request:
-    branches: [release/web-vercel-temporaria]
+    branches: [develop, main]
     paths:
       - 'web/**'
       - '.github/workflows/deploy-web.yml'
+
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -53,11 +55,11 @@ jobs:
           npm run test:api
 
   deploy:
-    name: Publicar release na Vercel
+    name: Publicar frontend em producao
     needs: validate
     if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/release/web-vercel-temporaria' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' &&
       vars.VERCEL_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
