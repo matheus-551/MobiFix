@@ -14,7 +14,13 @@ import { ConfirmStep } from "../components/booking/ConfirmStep";
 import { DateTimeStep } from "../components/booking/DateTimeStep";
 import { ServiceStep } from "../components/booking/ServiceStep";
 import { VehicleStep } from "../components/booking/VehicleStep";
-import { EmptyState, ErrorState, LINK_BUTTON, LINK_BUTTON_SECONDARY, LoadingBlock } from "../components/StateViews";
+import {
+  EmptyState,
+  ErrorState,
+  LINK_BUTTON,
+  LINK_BUTTON_SECONDARY,
+  LoadingBlock,
+} from "../components/StateViews";
 import { useClient } from "../context/ClientContext";
 import { createAppointment } from "../services/appointmentService";
 import { listVehicleTypes } from "../services/catalogService";
@@ -28,7 +34,11 @@ type Stage = "veiculo-servico" | "data-horario" | "confirmacao";
 type Errors = Partial<Record<"vehicle" | "services" | "date" | "slot", string>>;
 
 /** Garante, consultando a API de novo, que o horário continua aberto antes de avançar/confirmar. */
-async function fetchOpenSlot(providerId: string, date: string, slotId: string): Promise<AvailableSlot | null> {
+async function fetchOpenSlot(
+  providerId: string,
+  date: string,
+  slotId: string,
+): Promise<AvailableSlot | null> {
   const slots = await listAvailableSlots(providerId, date, date);
   return slots.find((slot) => slot.id === slotId && slot.vagasDisponiveis > 0) ?? null;
 }
@@ -37,17 +47,17 @@ function Wizard({ provider }: { provider: PublicProvider }) {
   const params = useSearchParams();
   const { uid, email, profile } = useClient();
 
-  // A API recebe uma única especialidade por agendamento: de uma lista pré-selecionada vale só a primeira.
   const preselected = (params.get("esp") ?? "")
     .split(",")
     .map(Number)
     .filter((id) => provider.especialidades.some((item) => item.id === id))
-    .slice(0, 1);
+    .slice(0, 20);
 
   // O estado fica neste componente, então é preservado ao navegar entre as etapas.
   const [stage, setStage] = useState<Stage>("veiculo-servico");
   const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [serviceIds, setServiceIds] = useState<number[]>(preselected);
+  const [description, setDescription] = useState("");
   const [date, setDate] = useState<string | null>(null);
   const [slotId, setSlotId] = useState<string | null>(null);
   const [slotTime, setSlotTime] = useState<string | null>(null);
@@ -58,15 +68,22 @@ function Wizard({ provider }: { provider: PublicProvider }) {
   const [done, setDone] = useState(false);
   const submitLock = useRef(false);
 
-  const vehicles = useAsync(() => listMyVehicles(profile, email), `booking-vehicles:${uid}`, profile !== null);
+  const vehicles = useAsync(
+    () => listMyVehicles(profile, email),
+    `booking-vehicles:${uid}`,
+    profile !== null,
+  );
   const types = useAsync(listVehicleTypes, "catalog-types");
 
   const vehicle = vehicles.data?.find((item) => item.id === vehicleId) ?? null;
   const services = provider.especialidades.filter((item) => serviceIds.includes(item.id));
-  const currentStep = stage === "confirmacao" ? 5 : stage === "data-horario" ? (date ? 4 : 3) : vehicleId ? 2 : 1;
+  const currentStep =
+    stage === "confirmacao" ? 5 : stage === "data-horario" ? (date ? 4 : 3) : vehicleId ? 2 : 1;
 
   function toggleService(id: number) {
-    setServiceIds((current) => (current.includes(id) ? [] : [id]));
+    setServiceIds((current) =>
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
+    );
     setErrors((current) => ({ ...current, services: undefined }));
   }
 
@@ -74,6 +91,7 @@ function Wizard({ provider }: { provider: PublicProvider }) {
     const found: Errors = {};
     if (!vehicle) found.vehicle = "Selecione um veículo para continuar.";
     if (services.length === 0) found.services = "Selecione ao menos um serviço.";
+    else if (services.length > 20) found.services = "Selecione até 20 serviços por agendamento.";
     setErrors(found);
     if (Object.keys(found).length === 0) setStage("data-horario");
   }
@@ -115,7 +133,12 @@ function Wizard({ provider }: { provider: PublicProvider }) {
         setStage("data-horario");
         return;
       }
-      await createAppointment({ vehicleId: vehicle.id, slotId, specialtyId: services[0].id });
+      await createAppointment({
+        vehicleId: vehicle.id,
+        slotId,
+        specialtyIds: services.map((item) => item.id),
+        description,
+      });
       setDone(true);
     } catch (error) {
       if (error instanceof ApiError) setSubmitError(error.message);
@@ -129,12 +152,16 @@ function Wizard({ provider }: { provider: PublicProvider }) {
   if (done) {
     return (
       <div className="mx-auto max-w-md rounded-xl border border-gray-100 bg-white p-8 text-center shadow-sm">
-        <span aria-hidden className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-600">
+        <span
+          aria-hidden
+          className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-50 text-green-600"
+        >
           <CheckCircle2 className="h-7 w-7" />
         </span>
         <h1 className="text-lg font-bold text-gray-900">Solicitação enviada!</h1>
         <p role="status" className="mt-2 text-sm text-gray-500">
-          Seu agendamento com <strong>{provider.nome}</strong> para {date && formatDateBr(date)} às {slotTime} foi registrado e aguarda confirmação.
+          Seu agendamento com <strong>{provider.nome}</strong> para {date && formatDateBr(date)} às {slotTime}{" "}
+          foi registrado e aguarda confirmação.
         </p>
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link href={routes.clientAppointments} className={LINK_BUTTON}>
@@ -173,7 +200,25 @@ function Wizard({ provider }: { provider: PublicProvider }) {
             error={errors.vehicle}
           />
           <div className="space-y-4">
-            <ServiceStep services={provider.especialidades} selectedIds={serviceIds} onToggle={toggleService} error={errors.services} />
+            <ServiceStep
+              services={provider.especialidades}
+              selectedIds={serviceIds}
+              onToggle={toggleService}
+              error={errors.services}
+            />
+            <label className="block text-sm font-semibold text-gray-800" htmlFor="problem-description">
+              Descrição do problema (opcional)
+            </label>
+            <textarea
+              id="problem-description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              maxLength={2000}
+              rows={4}
+              className="w-full rounded-lg border border-gray-300 p-3 text-sm"
+              placeholder="Descreva o que está acontecendo com o veículo."
+            />
+            <p className="text-xs text-gray-500">{description.length}/2000 caracteres</p>
             <Button onClick={goToDateStage}>Próximo Passo</Button>
           </div>
         </div>
@@ -221,7 +266,7 @@ function Wizard({ provider }: { provider: PublicProvider }) {
               services: services.map((item) => item.nome),
               dateLabel: formatDateBr(date),
               time: slotTime,
-              description: "",
+              description,
             }}
           />
           {submitError && <Alert tone="error">{submitError}</Alert>}
@@ -250,10 +295,18 @@ export default function BookingFlow() {
 
   if (!id) {
     return (
-      <EmptyState title="Escolha um prestador para agendar" action={<Link href={routes.clientSearch} className={LINK_BUTTON}>Buscar prestadores</Link>} />
+      <EmptyState
+        title="Escolha um prestador para agendar"
+        action={
+          <Link href={routes.clientSearch} className={LINK_BUTTON}>
+            Buscar prestadores
+          </Link>
+        }
+      />
     );
   }
   if (provider.loading) return <LoadingBlock label="Carregando prestador..." />;
-  if (provider.error !== null) return <ErrorState message={getFriendlyError(provider.error)} onRetry={provider.reload} />;
+  if (provider.error !== null)
+    return <ErrorState message={getFriendlyError(provider.error)} onRetry={provider.reload} />;
   return provider.data ? <Wizard provider={provider.data} /> : null;
 }

@@ -1,9 +1,22 @@
 "use client";
 
+import { ProfileAvatar } from "@/shared/components/ProfileAvatar";
+
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, ClipboardList, History, LayoutDashboard, LogOut, Menu, Star, User, Wrench, X } from "lucide-react";
+import {
+  CalendarDays,
+  ClipboardList,
+  History,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Star,
+  User,
+  Wrench,
+  X,
+} from "lucide-react";
 import { routes } from "@/routes";
 import { signOutUser } from "@/features/auth/services/authService";
 import { Alert } from "@/shared/components/Alert";
@@ -22,7 +35,11 @@ const NAV_ITEMS = [
 function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   return (
     <nav aria-label="Navegação do prestador" className="flex h-full flex-col gap-1 px-4 py-6">
-      <Link href={routes.providerHome} onClick={onNavigate} className="mb-8 flex items-center gap-2 px-2 text-orange-500">
+      <Link
+        href={routes.providerHome}
+        onClick={onNavigate}
+        className="mb-8 flex items-center gap-2 px-2 text-orange-500"
+      >
         <Wrench aria-hidden className="h-6 w-6" />
         <span className="text-xl font-extrabold">
           MobiFix <span className="text-xs font-bold text-gray-300">Pro</span>
@@ -71,7 +88,12 @@ export function ProviderShell({ children }: { children: ReactNode }) {
 
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setMenuOpen(false)}
+          />
           <aside className="relative h-full w-64 bg-[#1e2127]">
             <button
               type="button"
@@ -98,9 +120,7 @@ export function ProviderShell({ children }: { children: ReactNode }) {
 
         <div className="ml-auto flex items-center gap-3">
           <span className="flex items-center gap-2 text-sm font-medium text-gray-700">
-            <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-sm font-bold text-orange-600">
-              {(displayName || "?").charAt(0).toUpperCase()}
-            </span>
+            <ProfileAvatar name={displayName || "Usuário"} className="h-8 w-8 text-sm" />
             <span className="hidden max-w-48 truncate sm:inline">{displayName || "Prestador"}</span>
           </span>
           <button

@@ -23,8 +23,14 @@ export async function getMyApiProfile(): Promise<ApiProviderProfile | null> {
   }
 }
 
-export function saveMyApiProfile(input: ApiProviderProfileInput, exists: boolean): Promise<ApiProviderProfile> {
-  return apiRequest<ApiProviderProfile>("/prestadores/me/perfil", { method: exists ? "PUT" : "POST", body: input });
+export function saveMyApiProfile(
+  input: ApiProviderProfileInput,
+  exists: boolean,
+): Promise<ApiProviderProfile> {
+  return apiRequest<ApiProviderProfile>("/prestadores/me/perfil", {
+    method: exists ? "PUT" : "POST",
+    body: input,
+  });
 }
 
 export function listMySlots(inicio: string, fim: string): Promise<ApiSlot[]> {
@@ -32,12 +38,21 @@ export function listMySlots(inicio: string, fim: string): Promise<ApiSlot[]> {
 }
 
 export function createSlot(data: string, horaInicio: string, capacidadeTotal: number): Promise<ApiSlot> {
-  return apiRequest<ApiSlot>("/prestadores/me/horarios", { method: "POST", body: { data, horaInicio, capacidadeTotal } });
+  return apiRequest<ApiSlot>("/prestadores/me/horarios", {
+    method: "POST",
+    body: { data, horaInicio, capacidadeTotal },
+  });
 }
 
-export function updateSlot(id: string, capacidadeTotal: number, bloqueado: boolean): Promise<ApiSlot> {
+export function updateSlot(
+  id: string,
+  capacidadeTotal: number,
+  bloqueado: boolean,
+  data?: string,
+  horaInicio?: string,
+): Promise<ApiSlot> {
   return apiRequest<ApiSlot>(`/prestadores/me/horarios/${encodeURIComponent(id)}`, {
     method: "PUT",
-    body: { capacidadeTotal, bloqueado },
+    body: { capacidadeTotal, bloqueado, data, horaInicio },
   });
 }
