@@ -26,7 +26,12 @@ else
     install -o root -g mobifix -m 0640 "$source_jar" "$release_jar"
 fi
 
-previous_jar=$(readlink -f "$current_jar" || true)
+# readlink -f pode retornar o proprio caminho quando o arquivo ainda nao existe.
+# So ha rollback quando o link ja apontava para um JAR existente antes do deploy.
+previous_jar=
+if [[ -L "$current_jar" && -f "$current_jar" ]]; then
+    previous_jar=$(readlink -f "$current_jar")
+fi
 
 activate() {
     ln -sfn "$1" /opt/mobifix/current.next || return 1

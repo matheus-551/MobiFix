@@ -44,3 +44,4 @@ build/
 /deploy/aws/firebase.json
 *.pem
 *.key
+/deploy/aws/tests/__pycache__/

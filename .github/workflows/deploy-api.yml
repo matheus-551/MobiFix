@@ -48,6 +48,7 @@ jobs:
         run: |
           for script in deploy/aws/*.sh; do bash -n "$script"; done
           shellcheck deploy/aws/*.sh
+          python3 -m unittest discover -s deploy/aws/tests
       - name: Testar e compilar com PostgreSQL exclusivo de testes
         run: |
           bash mvnw -B -ntp verify \
