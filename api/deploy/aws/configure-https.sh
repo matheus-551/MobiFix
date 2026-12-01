@@ -12,7 +12,7 @@ if [[ ! "$domain" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ || "$domain" != *.* || "$d
     exit 1
 fi
 
-config=/etc/nginx/sites-available/mobifix
+config=/etc/nginx/conf.d/mobifix.conf
 if [[ ! -e "/etc/letsencrypt/live/$domain/fullchain.pem" ]]; then
     cat >"$config" <<EOF
 server {
@@ -22,15 +22,18 @@ server {
     location / { return 404; }
 }
 EOF
-    ln -sfn "$config" /etc/nginx/sites-enabled/mobifix
     nginx -t
     systemctl reload nginx
 fi
 
 certbot certonly --webroot -w /var/www/letsencrypt --non-interactive --agree-tos --email "$email" -d "$domain"
 sed "s/@@API_DOMAIN@@/$domain/g" /usr/local/share/mobifix/nginx.conf.template >"$config"
-ln -sfn "$config" /etc/nginx/sites-enabled/mobifix
 nginx -t
 systemctl reload nginx
-systemctl enable --now certbot.timer
+# O pacote RPM usa certbot-renew.timer; o pacote Ubuntu usa certbot.timer.
+if systemctl cat certbot-renew.timer >/dev/null 2>&1; then
+    systemctl enable --now certbot-renew.timer
+else
+    systemctl enable --now certbot.timer
+fi
 echo "HTTPS configurado para $domain."

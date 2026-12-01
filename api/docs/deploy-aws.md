@@ -1,6 +1,6 @@
 # Publicar a API na AWS
 
-Esta etapa prepara a API para uma EC2 Ubuntu 24.04 LTS x86_64 dedicada ao projeto, com PostgreSQL local, Java 25 (Amazon Corretto), systemd e Nginx com HTTPS. Nao utiliza Docker na EC2. A Vercel hospeda somente o frontend. Os exemplos abaixo sao para o terminal Linux da EC2, salvo indicacao contraria.
+Esta etapa prepara a API para uma EC2 Amazon Linux 2023 x86_64 dedicada ao projeto (tambem aceita Ubuntu 24.04 LTS x86_64), com PostgreSQL local, Java 25 (Amazon Corretto), systemd e Nginx com HTTPS. Nao utiliza Docker na EC2. A Vercel hospeda somente o frontend. Os exemplos abaixo sao para o terminal Linux da EC2, salvo indicacao contraria.
 
 ## Arquitetura e custo
 
@@ -12,17 +12,39 @@ Esta etapa prepara a API para uma EC2 Ubuntu 24.04 LTS x86_64 dedicada ao projet
 
 ## 1. Preparar a EC2
 
-Crie a instancia com a AMI **Ubuntu Server 24.04 LTS, x86_64**, disco EBS criptografado e chave SSH administrativa. Acesse como `ubuntu`. Mantenha a chave administrativa fora do GitHub e do repositorio.
+Utilize a instancia com a AMI **Amazon Linux 2023, x86_64**, disco EBS criptografado e chave SSH administrativa. Acesse como `ec2-user`. No Ubuntu 24.04, o usuario equivalente e `ubuntu`. Mantenha a chave administrativa fora do GitHub e do repositorio.
 
-Copie os arquivos `api/deploy/aws/` da revisao aprovada para a maquina, ou clone o repositorio com seu acesso de leitura. Confira os scripts antes de executar:
+Transfira a **pasta inteira** `api/deploy/aws/` da revisao aprovada, pois `setup.sh` utiliza os outros arquivos dela. Nao e necessario copiar todo o projeto nem ter Git na EC2.
+
+**No Git Bash do seu computador**, em uma janela fora da sessao SSH, execute o comando abaixo. Ajuste o caminho da chave caso necessario e substitua `IP_DA_EC2` pelo IP publico atual da instancia. O caminho do projeto corresponde ao diretorio de desenvolvimento deste monorepo:
 
 ```bash
-sudo bash api/deploy/aws/setup.sh
+scp -i /d/IFPE/Periodo-4/pp1/mobifix-certif.pem \
+  -r /d/IFPE/Periodo-4/pp1/MobiFix/api/deploy/aws \
+  ec2-user@IP_DA_EC2:~/mobifix-deploy
 ```
+
+Se a pasta `~/mobifix-deploy` ja existir na EC2, atualize seu conteudo com o comando abaixo para evitar uma pasta `aws` aninhada. O `/.` e intencional:
+
+```bash
+scp -i /d/IFPE/Periodo-4/pp1/mobifix-certif.pem \
+  -r /d/IFPE/Periodo-4/pp1/MobiFix/api/deploy/aws/. \
+  ec2-user@IP_DA_EC2:~/mobifix-deploy/
+```
+
+**No terminal conectado a EC2**, confira os arquivos e execute o instalador:
+
+```bash
+ls ~/mobifix-deploy
+sudo bash ~/mobifix-deploy/setup.sh
+```
+
+O comando `ls` deve mostrar `setup.sh`, `api.env.example`, `check-config.sh`, `deploy.sh`, `configure-https.sh` e os demais modelos. Se voce clonou o repositorio em vez de copiar a pasta, execute `sudo bash api/deploy/aws/setup.sh` a partir da raiz do clone.
+
 
 O script instala pacotes, cria os usuarios `mobifix` (servico) e `mobifix-deploy` (publicacao), configura o servico e instala os auxiliares. Nao cria o banco, nao recebe segredos e nao inicia a API sem o primeiro JAR. Pode ser repetido sem substituir `/etc/mobifix/api.env`. Execute em uma EC2 dedicada, pois instala/configura servicos do sistema.
 
-Confirme `java -version` com Java 25 e `systemctl status postgresql`. O PostgreSQL instalado pelo Ubuntu 24.04 e a versao 16. O CI utiliza PostgreSQL 17; ambos devem passar na suite.
+Confirme `java -version` com Java 25 e `systemctl status postgresql`. O instalador usa PostgreSQL 16 nos dois sistemas. No Amazon Linux, usa os pacotes oficiais via `dnf --releasever=latest` e inicializa `/var/lib/pgsql/data` apenas se nao houver `PG_VERSION`. Para um banco novo, configura autenticacao `peer` no socket local e `scram-sha-256` em TCP loopback. Bancos existentes nao sao reinicializados nem tem sua autenticacao alterada. O CI utiliza PostgreSQL 17; ambas as versoes devem passar na suite.
 
 ## 2. Criar banco e senha
 
@@ -41,6 +63,8 @@ CREATE DATABASE mobifix OWNER mobifix;
 
 O comando `\password` solicita a senha sem inclui-la no historico SQL ou na linha de comando. O usuario precisa ser proprietario das tabelas: a API ainda usa `ddl-auto: update` e ajusta restricoes existentes na inicializacao, sem migrations. Nao aponte testes para este banco.
 
+Se voce ja havia inicializado PostgreSQL no Amazon Linux e a conexao TCP falhar por autenticacao `ident`, confira `/var/lib/pgsql/data/pg_hba.conf`: as regras locais para `127.0.0.1/32` e `::1/128` devem usar `scram-sha-256`. Preserve as demais regras existentes e recarregue com `sudo systemctl reload postgresql`.
+
 Confira que PostgreSQL escuta apenas localmente e teste a senha com `psql -h 127.0.0.1 -U mobifix -d mobifix -W`. Nao altere a autenticacao para `trust` no servidor.
 
 ## 3. Variaveis e JSON privado Firebase
@@ -53,7 +77,7 @@ Preencha o modelo instalado, mantendo `SPRING_PROFILES_ACTIVE=prod`. A URL do ba
 
 O arquivo e lido por `EnvironmentFile` do systemd; nao use `export`, substituicoes shell ou interpolacao de outras variaveis. Valores com espacos devem estar entre aspas. Use uma senha longa que possa ser representada literalmente nesse formato. O arquivo fica com proprietario root e permissao 600. O arquivo `.env` do seu computador nao e enviado nem carregado automaticamente.
 
-Transfira por SCP/SFTP a chave JSON da conta de servico Firebase para um arquivo temporario privado na home de `ubuntu`. Nao cole o conteudo em comandos, logs ou no chat. Depois:
+Transfira por SCP/SFTP a chave JSON da conta de servico Firebase para um arquivo temporario privado na home de `ec2-user` (ou `ubuntu`, se esse for seu sistema). Nao cole o conteudo em comandos, logs ou no chat. Depois:
 
 ```bash
 sudo install -o root -g mobifix -m 0640 "$HOME/firebase-upload.json" /etc/mobifix/firebase.json
@@ -72,7 +96,7 @@ Reserve um subdominio, por exemplo no DuckDNS, e aponte seu registro A para o IP
 sudo /usr/local/sbin/mobifix-https mobifix-api-exemplo.duckdns.org seu-email@example.com
 ```
 
-O auxiliar emite um certificado Let's Encrypt por HTTP-01, instala Nginx com HTTPS e redirecionamento HTTP, e habilita renovacao. A API escuta apenas em `127.0.0.1:8080`; Nginx encaminha a origem HTTPS e substitui headers de proxy recebidos do cliente. Isso permite que os links HAL/Location usem o endereco publico.
+A configuracao e instalada em `/etc/nginx/conf.d/mobifix.conf`, caminho incluido pelo Nginx dos dois sistemas. O auxiliar emite um certificado Let's Encrypt por HTTP-01, instala Nginx com HTTPS e redirecionamento HTTP, e habilita renovacao (`certbot-renew.timer` no Amazon Linux, `certbot.timer` no Ubuntu). A API escuta apenas em `127.0.0.1:8080`; Nginx encaminha a origem HTTPS e substitui headers de proxy recebidos do cliente. Isso permite que os links HAL/Location usem o endereco publico.
 
 O certificado exige disponibilidade periodica da maquina na renovacao. Confira `sudo certbot renew --dry-run` e mantenha DNS/porta 80 funcionando. Em uma maquina desligada por longos periodos, ligue-a com antecedencia e confira a validade antes de um ensaio/apresentacao.
 
@@ -158,6 +182,8 @@ Para backup, exporte com `pg_dump` antes de mudancas de schema e transfira a cop
 
 ## Referencias
 
+- [Amazon Corretto 25 no Amazon Linux](https://docs.aws.amazon.com/corretto/latest/corretto-25-ug/amazon-linux-install.html)
+- [Certbot no Amazon Linux 2023](https://repost.aws/articles/ARnkXnIN5GQ-G5GySZTH9P_w/install-certbot-on-amazon-linux-2023-al2023)
 - [Amazon Corretto 25 no Linux](https://docs.aws.amazon.com/corretto/latest/corretto-25-ug/generic-linux-install.html)
 - [Firebase Admin e credenciais](https://firebase.google.com/docs/admin/setup)
 - [GitHub Actions: filtros de branches e caminhos](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)

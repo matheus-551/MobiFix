@@ -241,6 +241,6 @@ Consulte o [guia de agendamentos](docs/agendamentos.md) para o contrato, regras,
 
 ## Publicar na AWS
 
-O [guia de deploy na AWS](docs/deploy-aws.md) descreve a EC2 Ubuntu 24.04 com Java 25, PostgreSQL local, HTTPS, variaveis privadas e JSON Firebase fora do repositorio. Os arquivos de instalacao ficam em `deploy/aws/`. O perfil `prod` utiliza a API apenas em loopback, pool de cinco conexoes e logs SQL reduzidos; o servico systemd exige as credenciais antes de iniciar.
+O [guia de deploy na AWS](docs/deploy-aws.md) descreve a EC2 Amazon Linux 2023 (ou Ubuntu 24.04) com Java 25, PostgreSQL local, HTTPS, variaveis privadas e JSON Firebase fora do repositorio. Os arquivos de instalacao ficam em `deploy/aws/`. O perfil `prod` utiliza a API apenas em loopback, pool de cinco conexoes e logs SQL reduzidos; o servico systemd exige as credenciais antes de iniciar.
 
 O workflow do GitHub publica somente pushes na **main** que alterem **api/**, apos testes e compilacao. Deploys preservam `/etc/mobifix/api.env` e `/etc/mobifix/firebase.json`. A EC2 deve estar ligada e previamente configurada. O controle das agendas na inicializacao permanece inalterado nesta etapa.
