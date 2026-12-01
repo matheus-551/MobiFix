@@ -82,7 +82,7 @@ A release atualiza Next.js e eslint-config-next para 16.4.6 e fixa a dependênci
 
 ## GitHub Actions
 
-O workflow `.github/workflows/deploy-web.yml` valida alterações em `web/**` ou no próprio workflow, feitas na branch `main`. Pull requests direcionados à `develop` ou à `main` executam somente as verificações. A publicação exige um push na `main` (ou execução manual selecionando `main`), testes aprovados e a variável `VERCEL_DEPLOY_ENABLED=true`. Alterações somente em API ou mobile não disparam publicação automática do frontend.
+O workflow `.github/workflows/deploy-web.yml` valida alterações em `web/**` ou no próprio workflow, feitas na branch `main`. Pull requests direcionados à `develop` ou à `main` executam somente as verificações. Após um merge que altera `web/**`, o evento de push na `main` executa as verificações e publica automaticamente na Vercel. A publicação também pode ser executada manualmente selecionando `main`. Não é necessário cadastrar `VERCEL_DEPLOY_ENABLED`. Alterações somente em API ou mobile não disparam publicação automática do frontend.
 
 O deploy da API permanece separado e continua restrito à branch `main` e a alterações em `api/**`. Não é necessário alterar permissões AWS, banco ou serviço na EC2.
 
@@ -111,9 +111,20 @@ Escolha o projeto existente, sem criar outro. Não execute a CLI de dentro de `w
 | `VERCEL_ORG_ID` | `orgId` da conta/equipe do projeto |
 | `VERCEL_PROJECT_ID` | `projectId` do frontend |
 
-8. Somente após concluir os passos acima, em **Variables**, cadastre `VERCEL_DEPLOY_ENABLED` com valor `true`. Sem essa variável, o Actions valida o frontend e pula a publicação.
+8. Cadastre os três secrets antes de integrar mudanças do frontend à `main`. Sem essas credenciais, o job de publicação falhará na verificação da configuração e informará o nome do secret ausente. As variáveis públicas Firebase e `API_URL` continuam no ambiente Production da Vercel.
 9. Em **Actions > Validar e publicar Web na Vercel**, use **Run workflow**, selecione `main` e execute. Alternativamente, publique uma alteração em `web` na `main` pelo fluxo de pull request. Confirme os dois jobs verdes e a URL no resumo do job de publicação.
 
 As variáveis Firebase e `API_URL` ficam na Vercel. O workflow baixa a configuração de Production com `vercel pull`, compila com essas variáveis e envia o artefato com `--prebuilt`. Não há uma segunda compilação remota. Os comandos Vercel executam na raiz do monorepo e usam Root Directory `web` do projeto.
 
-Para pausar novas publicações, altere `VERCEL_DEPLOY_ENABLED` para `false`; isso não retira a versão já publicada do ar. A execução manual também verifica a branch: nenhuma outra branch pode publicar em produção por esse workflow.
+A antiga variável `VERCEL_DEPLOY_ENABLED` não é mais consultada: pode ser removida, caso tenha sido cadastrada. Falhas no deploy não retiram a versão já publicada do ar. A execução manual também verifica a branch: nenhuma outra branch pode publicar em produção por esse workflow.
+
+## Diagnóstico do redeploy
+
+Nas execuções anteriores, o job de validação passou, mas o job de publicação foi pulado porque dependia de `VERCEL_DEPLOY_ENABLED=true`. O filtro de arquivos já estava correto. O workflow agora publica automaticamente após os testes em pushes da `main` que alteram `web/**` ou o próprio workflow.
+
+- Mudança somente em API/mobile: não dispara publicação automática do frontend.
+- Pull request aberto/atualizado: executa validação, sem publicar em produção.
+- Merge na `main` com alteração no frontend: valida e publica o artefato na Vercel.
+- Secret ausente: o deploy falha com indicação da configuração ausente, em vez de ser pulado silenciosamente.
+
+O arquivo `web/vercel.json` mantém a publicação nativa por Git desativada porque o responsável pelo deploy é o Actions. Não ative as duas formas ao mesmo tempo para evitar publicações duplicadas.
