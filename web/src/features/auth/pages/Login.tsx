@@ -2,165 +2,165 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import {
-    Wrench,
-    Eye,
-    EyeOff,
-    Mail,
-    LockKeyhole,
-    Apple,
-} from "lucide-react";
+import { routes } from "@/routes";
+import { Alert } from "@/shared/components/Alert";
+import { AuthPage } from "@/shared/components/AuthCard";
+import { BrandLogo } from "@/shared/components/BrandLogo";
+import { Button } from "@/shared/components/Button";
+import { PasswordField, TextField } from "@/shared/components/FormControls";
+import { isEmailAccessGranted } from "@/shared/config/features";
+import { getErrorMessage } from "@/shared/utils/firebaseErrors";
+import { compactErrors, required, validateEmail } from "@/shared/validators/fields";
+import { GuestOnly } from "../components/RouteGuards";
+import { useAuth } from "../hooks/useAuth";
+import { signIn, signOutUser } from "../services/authService";
+
+type Errors = Partial<Record<"email" | "password", string>>;
+
+const MISSING_PROFILE_MESSAGE =
+  "Sua senha está correta, mas não encontramos o perfil desta conta no MobiFix. " +
+  "Isso acontece com contas criadas fora do cadastro do site. Crie a conta pelo cadastro ou fale com o suporte.";
+
+function LoginForm() {
+  const { status, user, emailVerified, account, error: authError } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [remember, setRemember] = useState(true);
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  /** `true` apenas enquanto o Firebase Authentication processa o e-mail e a senha. */
+  const [submitting, setSubmitting] = useState(false);
+  /** `true` depois que o Firebase aceitou as credenciais; a partir daí o <GuestOnly> deve redirecionar. */
+  const [submitted, setSubmitted] = useState(false);
+
+  // Sessão encerrada depois do login (ex.: "Sair" ou token revogado): volta ao estado inicial do formulário.
+  const [previousUser, setPreviousUser] = useState(user);
+  if (user !== previousUser) {
+    setPreviousUser(user);
+    if (!user) setSubmitted(false);
+  }
+
+  // Credenciais aceitas, mas o app não consegue seguir (perfil `users/{uid}` ausente ou Firestore com erro):
+  // o <GuestOnly> não redireciona nesses casos, então explicamos em vez de deixar o botão girando.
+  const profileProblem =
+    submitted && user && status === "ready" && isEmailAccessGranted(emailVerified) && (authError || !account)
+      ? (authError ?? MISSING_PROFILE_MESSAGE)
+      : null;
+
+  // O carregamento só dura enquanto há algo em andamento: validando credenciais ou aguardando o redirecionamento.
+  const loading = submitting || (submitted && profileProblem === null);
+
+  async function handleLeaveAccount() {
+    await signOutUser().catch(() => undefined);
+    setSubmitted(false);
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+
+    const found = compactErrors({
+      email: validateEmail(email),
+      password: required(password, "sua senha"),
+    });
+    setErrors(found);
+    setFormError(null);
+    if (Object.keys(found).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      await signIn(email, password, remember);
+      // Credenciais aceitas: o <GuestOnly> redireciona (e-mail verificado → painel; não verificado, com a
+      // verificação ativa → /verificar-email). Se não puder redirecionar, `profileProblem` explica o motivo.
+      setSubmitted(true);
+    } catch (error) {
+      setFormError(getErrorMessage(error));
+    } finally {
+      // Sempre encerra o estado de envio: sucesso, senha errada, e-mail inexistente, rede ou tempo esgotado.
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <AuthPage>
+      <div className="mb-2 text-center">
+        <BrandLogo />
+      </div>
+      <h1 className="mb-7 text-center text-sm font-normal text-gray-500">Acesse sua conta para continuar</h1>
+
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {formError && <Alert tone="error">{formError}</Alert>}
+        {profileProblem && (
+          <>
+            <Alert tone="error">{profileProblem}</Alert>
+            <Button variant="secondary" onClick={handleLeaveAccount}>
+              Sair desta conta
+            </Button>
+          </>
+        )}
+
+        <TextField
+          label="E-mail"
+          type="email"
+          name="email"
+          autoComplete="email"
+          placeholder="nome@exemplo.com"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          error={errors.email}
+          required
+        />
+
+        <PasswordField
+          label="Senha"
+          name="password"
+          autoComplete="current-password"
+          placeholder="Digite sua senha"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          error={errors.password}
+          required
+        />
+
+        <div className="flex items-center justify-between gap-3">
+          <label className="flex items-center gap-2 text-sm text-gray-600">
+            <input
+              type="checkbox"
+              checked={remember}
+              onChange={(event) => setRemember(event.target.checked)}
+              className="h-4 w-4 accent-orange-500"
+            />
+            Manter conectado
+          </label>
+          <Link href={routes.forgotPassword} className="text-sm text-orange-500 hover:underline">
+            Esqueceu a senha?
+          </Link>
+        </div>
+
+        <Button type="submit" loading={loading} loadingLabel="Entrando...">
+          Entrar
+        </Button>
+      </form>
+
+      <p className="mt-7 text-center text-sm text-gray-500">
+        Não tem uma conta?{" "}
+        <Link href={routes.signup} className="font-semibold text-orange-500 hover:underline">
+          Criar conta
+        </Link>
+      </p>
+      <p className="mt-5 text-center text-sm">
+        <Link href={routes.home} className="text-gray-500 hover:text-orange-500">
+          Voltar para a página inicial
+        </Link>
+      </p>
+    </AuthPage>
+  );
+}
 
 export default function Login() {
-    const [mostrarSenha, setMostrarSenha] = useState(false);
-    const [email, setEmail] = useState("");
-    const [senha, setSenha] = useState("");
-
-    function handleLogin(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-        alert(`Login demonstrativo para: ${email}`);
-    }
-
-    return (
-        <main className="flex min-h-screen items-center justify-center bg-[#f5f6f8] px-4 py-8">
-            <section className="w-full max-w-md border border-gray-200 bg-white px-6 py-8 shadow-sm sm:px-10">
-                <Link
-                    href="/"
-                    className="mb-2 flex items-center justify-center gap-2"
-                >
-                    <Wrench className="h-6 w-6 text-orange-500" />
-                    <span className="text-2xl font-extrabold text-orange-500">
-                        MobiFix
-                    </span>
-                </Link>
-
-                <p className="mb-7 text-center text-sm text-gray-500">
-                    Acesse sua conta para continuar
-                </p>
-
-                <form onSubmit={handleLogin} className="space-y-4">
-                    <div>
-                        <label
-                            htmlFor="email"
-                            className="mb-2 block text-sm font-medium text-gray-700"
-                        >
-                            E-mail
-                        </label>
-
-                        <div className="flex items-center gap-2 rounded-md border border-gray-200 px-3 focus-within:border-orange-400">
-                            <Mail className="h-4 w-4 shrink-0 text-gray-400" />
-
-                            <input
-                                id="email"
-                                name="email"
-                                type="email"
-                                autoComplete="email"
-                                placeholder="nome@exemplo.com"
-                                value={email}
-                                onChange={(event) => setEmail(event.target.value)}
-                                required
-                                className="h-11 w-full bg-transparent text-sm text-gray-800 outline-none"
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label
-                            htmlFor="senha"
-                            className="mb-2 block text-sm font-medium text-gray-700"
-                        >
-                            Senha
-                        </label>
-
-                        <div className="flex items-center gap-2 rounded-md border border-gray-200 px-3 focus-within:border-orange-400">
-                            <LockKeyhole className="h-4 w-4 shrink-0 text-gray-400" />
-
-                            <input
-                                id="senha"
-                                name="senha"
-                                type={mostrarSenha ? "text" : "password"}
-                                autoComplete="current-password"
-                                placeholder="Digite sua senha"
-                                value={senha}
-                                onChange={(event) => setSenha(event.target.value)}
-                                required
-                                className="h-11 w-full bg-transparent text-sm text-gray-800 outline-none"
-                            />
-
-                            <button
-                                type="button"
-                                onClick={() => setMostrarSenha((atual) => !atual)}
-                                aria-label={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
-                                className="text-gray-400 hover:text-orange-500"
-                            >
-                                {mostrarSenha ? (
-                                    <Eye className="h-5 w-5" />
-                                ) : (
-                                    <EyeOff className="h-5 w-5" />
-                                )}
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end">
-                        <Link
-                            href="/recuperar-senha"
-                            className="text-sm text-orange-500 hover:underline"
-                        >
-                            Esqueceu a senha?
-                        </Link>
-                    </div>
-
-                    <button
-                        type="submit"
-                        className="w-full rounded-md bg-orange-500 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-300"
-                    >
-                        Entrar
-                    </button>
-                </form>
-
-                <div className="my-6 flex items-center gap-3">
-                    <div className="h-px flex-1 bg-gray-200" />
-                    <span className="text-xs text-gray-400">OU ENTRE COM</span>
-                    <div className="h-px flex-1 bg-gray-200" />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                    <button
-                        type="button"
-                        onClick={() => alert("Login com Google ainda não implementado.")}
-                        className="flex h-11 items-center justify-center gap-2 rounded-md border border-gray-200 text-sm hover:bg-gray-50"
-                    >
-                        <span className="font-bold">G</span>
-                        Google
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => alert("Login com Apple ainda não implementado.")}
-                        className="flex h-11 items-center justify-center gap-2 rounded-md border border-gray-200 text-sm hover:bg-gray-50"
-                    >
-                        <Apple className="h-4 w-4" />
-                        Apple
-                    </button>
-                </div>
-
-                <p className="mt-7 text-center text-sm text-gray-500">
-                    Não tem uma conta?{" "}
-                    <Link
-                        href="/cadastro"
-                        className="font-semibold text-orange-500 hover:underline"
-                    >
-                        Criar conta
-                    </Link>
-                </p>
-
-                <p className="mt-5 text-center text-sm">
-                    <Link href="/" className="text-gray-500 hover:text-orange-500">
-                        Voltar para a página inicial
-                    </Link>
-                </p>
-            </section>
-        </main>
-    );
+  return (
+    <GuestOnly>
+      <LoginForm />
+    </GuestOnly>
+  );
 }

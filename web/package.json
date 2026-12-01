@@ -6,9 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "rules:email": "node geradores/aplicarVerificacaoEmail.mjs",
+    "test:auth": "tsc -p tsconfig.test.json && node --test .test-build/features/auth/utils/authUtils.test.js"
   },
   "dependencies": {
+    "firebase": "^12.0.0",
     "lucide-react": "^1.57.0",
     "next": "16.4.0",
     "react": "19.3.0",

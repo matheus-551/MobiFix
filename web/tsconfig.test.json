@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "incremental": false,
+    "module": "node16",
+    "moduleResolution": "node16",
+    "outDir": ".test-build",
+    "rootDir": "src",
+    "plugins": [],
+    "types": ["node"],
+    "isolatedModules": false
+  },
+  "include": ["src/features/auth/utils/*.ts", "src/features/auth/config/routeProtection.ts", "src/shared/utils/flags.ts", "src/shared/utils/timeout.ts", "src/shared/lib/api/publicRoutes.ts", "src/shared/lib/api/ApiError.ts"],
+  "exclude": ["node_modules"]
+}
