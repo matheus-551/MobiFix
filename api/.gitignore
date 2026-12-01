@@ -31,3 +31,17 @@ build/
 
 ### VS Code ###
 .vscode/
+
+# Credenciais locais Firebase (manter preferencialmente fora do repositório)
+/secrets/
+.env
+.env.*
+*firebase-adminsdk*.json
+*service-account*.json
+
+# Configuracao privada de publicacao
+/deploy/aws/api.env
+/deploy/aws/firebase.json
+*.pem
+*.key
+/deploy/aws/tests/__pycache__/
