@@ -131,10 +131,29 @@ export interface ProviderReview {
   clientName: string;
   rating: number;
   comment: string;
+  services: { specialtyId: number; name: string; rating: number }[];
+  serviceDate: string;
   createdAt: Date | null;
 }
 
 export interface RatingSummary {
-  average: number;
+  average: number | null;
   count: number;
+}
+
+export interface ReviewSummary {
+  mediaGeral: number | null;
+  quantidade: number;
+  somaNotas: number;
+  distribuicao: Record<string, number>;
+  quantidadeSemTipoVeiculo: number;
+  servicos: { especialidadeId: number; nome: string; media: number; quantidade: number; somaNotas: number }[];
+  atualizadoEm: string | null;
+}
+
+export interface ReviewPage {
+  content: ProviderReview[];
+  totalElements: number;
+  number: number;
+  size: number;
 }

@@ -7,7 +7,12 @@ import { routes } from "@/routes";
 import { Button } from "@/shared/components/Button";
 import { useAsync } from "@/shared/hooks/useAsync";
 import { getFriendlyError } from "@/shared/lib/api/http";
-import { ProviderFiltersForm, filtersToParams, paramsToFilters, type FilterValues } from "../components/ProviderFiltersForm";
+import {
+  ProviderFiltersForm,
+  filtersToParams,
+  paramsToFilters,
+  type FilterValues,
+} from "../components/ProviderFiltersForm";
 import { Pagination } from "../components/Pagination";
 import { ProviderCard, ProviderCardSkeleton } from "../components/ProviderCard";
 import { EmptyState, ErrorState, LINK_BUTTON_SECONDARY } from "../components/StateViews";
@@ -21,12 +26,20 @@ const PAGE_SIZE = 12;
 const TEXT_SEARCH_SIZE = 100;
 
 function normalize(value: string): string {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 }
 
 function matchesText(provider: PublicProvider, text: string): boolean {
   const haystack = normalize(
-    [provider.nome, provider.descricao ?? "", provider.cidade, ...provider.especialidades.map((item) => item.nome)].join(" "),
+    [
+      provider.nome,
+      provider.descricao ?? "",
+      provider.cidade,
+      ...provider.especialidades.map((item) => item.nome),
+    ].join(" "),
   );
   return normalize(text)
     .split(/\s+/)
@@ -58,25 +71,22 @@ export default function SearchResults() {
   }, [queryString]);
 
   // Sem texto: paginação real na API. Com texto (a API não tem busca textual): traz até 100 e filtra localmente.
-  const results = useAsync(
-    async (): Promise<ProviderPage> => {
-      if (!text) return searchProviders(apiFilters, page, PAGE_SIZE);
-      const all = await searchProviders(apiFilters, 0, TEXT_SEARCH_SIZE);
-      const matches = all.content.filter((provider) => matchesText(provider, text));
-      return {
-        content: matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
-        page,
-        size: PAGE_SIZE,
-        totalElements: matches.length,
-        totalPages: Math.max(1, Math.ceil(matches.length / PAGE_SIZE)),
-      };
-    },
-    queryString,
-  );
+  const results = useAsync(async (): Promise<ProviderPage> => {
+    if (!text) return searchProviders(apiFilters, page, PAGE_SIZE);
+    const all = await searchProviders(apiFilters, 0, TEXT_SEARCH_SIZE);
+    const matches = all.content.filter((provider) => matchesText(provider, text));
+    return {
+      content: matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
+      page,
+      size: PAGE_SIZE,
+      totalElements: matches.length,
+      totalPages: Math.max(1, Math.ceil(matches.length / PAGE_SIZE)),
+    };
+  }, queryString);
 
   const ratings = useAsync(
-    () => getProviderRatings(),
-    `ratings:${queryString}:${results.data?.content.length ?? "x"}`,
+    () => getProviderRatings((results.data?.content ?? []).map((provider) => provider.id)),
+    `ratings:${queryString}:${results.data?.content.map((provider) => provider.id).join(",") ?? "x"}`,
     results.data !== null,
   );
 
@@ -114,7 +124,9 @@ export default function SearchResults() {
               : total === 0
                 ? "Nenhuma oficina encontrada"
                 : `Mostrando ${results.data?.content.length} de ${total} ${total === 1 ? "oficina" : "oficinas"}${locationLabel ? ` em ${locationLabel}` : ""}`}
-          {summary.length > 0 && !results.loading && <span className="text-gray-400"> · Filtros: {summary.join(" • ")}</span>}
+          {summary.length > 0 && !results.loading && (
+            <span className="text-gray-400"> · Filtros: {summary.join(" • ")}</span>
+          )}
         </p>
       </header>
 

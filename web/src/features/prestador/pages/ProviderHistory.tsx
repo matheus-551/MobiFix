@@ -29,7 +29,8 @@ const STATUSES = [
   { id: "cancelled", label: "Status: cancelados" },
 ] as const;
 
-const FIELD = "h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-200";
+const FIELD =
+  "h-10 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-700 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-200";
 
 export default function ProviderHistory() {
   const { uid } = useProvider();
@@ -40,15 +41,20 @@ export default function ProviderHistory() {
   // GET /agendamentos/me (prestador): o histórico reúne os atendimentos concluídos e os cancelados.
   const appointments = useAsync(listProviderAppointments, `provider-appointments:${uid}`, uid !== "");
 
-  const reviews = useAsync(() => listMyReviews().catch(() => []), `provider-reviews:${uid}`, uid !== "");
-  const ratingByAppointment = new Map((reviews.data ?? []).map((review) => [review.appointmentId, review.rating]));
+  const reviews = useAsync(() => listMyReviews(), `provider-reviews:${uid}`, uid !== "");
+  const ratingByAppointment = new Map(
+    (reviews.data ?? []).map((review) => [review.appointmentId, review.rating]),
+  );
 
   const days = PERIODS.find((item) => item.id === period)?.days ?? null;
-  const limit = days === null ? null : (() => {
-    const start = new Date();
-    start.setDate(start.getDate() - days);
-    return toIsoDate(start);
-  })();
+  const limit =
+    days === null
+      ? null
+      : (() => {
+          const start = new Date();
+          start.setDate(start.getDate() - days);
+          return toIsoDate(start);
+        })();
   const term = search.trim().toLowerCase();
 
   const history = (appointments.data ?? [])
@@ -60,7 +66,10 @@ export default function ProviderHistory() {
   const completed = history.filter((item) => item.status === "completed");
   const clients = new Set(completed.map((item) => item.clientId)).size;
   const rated = completed.flatMap((item) => ratingByAppointment.get(item.id) ?? []);
-  const satisfaction = rated.length > 0 ? `${Math.round((rated.filter((rating) => rating >= 4).length / rated.length) * 100)}%` : "—";
+  const satisfaction =
+    !reviews.error && reviews.data && rated.length > 0
+      ? `${Math.round((rated.filter((rating) => rating >= 4).length / rated.length) * 100)}%`
+      : "—";
   const shown = (value: number) => (appointments.data ? String(value) : "—");
   const notFound = appointments.error instanceof ApiError && appointments.error.status === 404;
 
@@ -68,6 +77,8 @@ export default function ProviderHistory() {
     <>
       <PageTitle title="Histórico de Atendimentos" />
       <FeatureUnavailable feature="valores e dados do cliente (nome e veículo) nos atendimentos" />
+
+      {reviews.error && <ErrorState message={getFriendlyError(reviews.error)} onRetry={reviews.reload} />}
 
       <section aria-label="Indicadores" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total Atendimentos" value={shown(completed.length)} />
@@ -78,11 +89,29 @@ export default function ProviderHistory() {
 
       <section className="space-y-4 rounded-2xl bg-white p-4 shadow-sm sm:p-6" aria-label="Atendimentos">
         <div className="flex flex-wrap gap-3">
-          <select aria-label="Período" value={period} onChange={(event) => setPeriod(event.target.value as typeof period)} className={FIELD}>
-            {PERIODS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          <select
+            aria-label="Período"
+            value={period}
+            onChange={(event) => setPeriod(event.target.value as typeof period)}
+            className={FIELD}
+          >
+            {PERIODS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
           </select>
-          <select aria-label="Status" value={status} onChange={(event) => setStatus(event.target.value as typeof status)} className={FIELD}>
-            {STATUSES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+          <select
+            aria-label="Status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as typeof status)}
+            className={FIELD}
+          >
+            {STATUSES.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
           </select>
           <input
             type="search"
@@ -98,7 +127,10 @@ export default function ProviderHistory() {
         {notFound && (
           <Alert tone="info">
             Seu cadastro ainda não existe na API. Complete o seu perfil em{" "}
-            <Link href={routes.providerProfile} className="font-semibold underline">Meu Perfil</Link>.
+            <Link href={routes.providerProfile} className="font-semibold underline">
+              Meu Perfil
+            </Link>
+            .
           </Alert>
         )}
         {appointments.error !== null && !notFound && (
@@ -110,7 +142,9 @@ export default function ProviderHistory() {
             <thead>
               <tr className="border-b border-gray-100 text-xs font-semibold text-gray-500">
                 {COLUMNS.map((column) => (
-                  <th key={column} scope="col" className="px-3 py-2">{column}</th>
+                  <th key={column} scope="col" className="px-3 py-2">
+                    {column}
+                  </th>
                 ))}
               </tr>
             </thead>
@@ -126,9 +160,15 @@ export default function ProviderHistory() {
                       <span className="block text-xs text-gray-400">às {item.time}</span>
                     </td>
                     <td className="px-3 py-3 text-gray-400">—</td>
-                    <td className="px-3 py-3"><StatusBadge status={item.status} /></td>
+                    <td className="px-3 py-3">
+                      <StatusBadge status={item.status} />
+                    </td>
                     <td className="px-3 py-3 text-gray-400">
-                      {ratingByAppointment.has(item.id) ? <StarRow value={ratingByAppointment.get(item.id) ?? 0} className="h-3.5 w-3.5" /> : "—"}
+                      {ratingByAppointment.has(item.id) ? (
+                        <StarRow value={ratingByAppointment.get(item.id) ?? 0} className="h-3.5 w-3.5" />
+                      ) : (
+                        "—"
+                      )}
                     </td>
                   </tr>
                 ))}

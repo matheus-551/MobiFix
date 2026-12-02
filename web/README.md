@@ -25,7 +25,7 @@ O navegador chama `/api/v1/*` no próprio site. O proxy Next.js encaminha o toke
 
 O cadastro só informa sucesso após registrar o usuário na API. O prestador também envia o perfil profissional, endereço completo e IDs reais dos catálogos. A conta não é apagada automaticamente do Firebase quando a API falha: um erro de rede pode ocorrer depois de o banco já ter confirmado a gravação. Retome o cadastro com a mesma sessão e e-mail.
 
-Avaliações e notificações aparecem como indisponíveis, pois a API publicada ainda não oferece esses recursos. Não há gravações de dados de negócio no Firestore. Arquivos antigos de regras e geradores do Firebase não participam da execução desta versão.
+Avaliações são mantidas na API e no PostgreSQL: clientes avaliam atendimentos concluídos com uma nota geral e uma por serviço, podem editar/excluir, e prestadores consultam os resultados. Cards e perfis usam as médias completas calculadas pela API. Notificações continuam indisponíveis. Não há gravações de dados de negócio no Firestore. Arquivos antigos de regras e geradores do Firebase não participam da execução desta versão.
 
 Não coloque a chave privada do Firebase Admin, o JSON de conta de serviço, senha do banco ou chave SSH no frontend. A configuração `NEXT_PUBLIC_FIREBASE_*` é a configuração pública do SDK web, não a conta de serviço usada na EC2.
 
@@ -49,3 +49,16 @@ Use o diretório raiz `web`, framework Next.js, Node.js 22, instalação `npm ci
 Consulte [o guia de publicação](docs/release-vercel.md) para configuração, limites verificados e testes manuais.
 
 O Actions em `.github/workflows/deploy-web.yml` valida pull requests para `develop` e `main` e publica pushes da `main` na Vercel após os testes, usando os três secrets Vercel cadastrados no GitHub. Não há variável adicional para habilitar o deploy. O guia descreve a primeira configuração. O deploy da API permanece independente.
+
+
+## Validar avaliações
+
+Publique primeiro a API da mesma versão. Não há novas variáveis de ambiente no web. Com API e web locais, use contas reais de cliente e prestador:
+
+1. Agende mais de um serviço, confirme e conclua pelo prestador.
+2. Como cliente, abra **Meus agendamentos → Avaliar / editar avaliação**. Envie nota geral e uma nota para cada serviço; comentário é opcional.
+3. Verifique as notas nos cards, no perfil da oficina e no painel **Avaliações** do prestador. A lista tem paginação e o resumo considera todas as avaliações.
+4. Edite e exclua a avaliação. Confirme o recálculo e a mensagem de ausência de notas quando não restarem avaliações.
+5. Teste uma falha temporária de API e tente novamente; ela deve ser informada, sem exibir uma média inventada. Outro cliente não deve ter acesso ao formulário do atendimento.
+
+Os vínculos e as regras são revalidados pelo backend. O nome público do autor é “Cliente verificado”; comentários são públicos e o formulário orienta a não incluir contatos, placas ou outros dados pessoais. O [README da API](../api/README.md#avaliações-de-atendimentos) descreve os endpoints e o contrato para recomendações por serviço.

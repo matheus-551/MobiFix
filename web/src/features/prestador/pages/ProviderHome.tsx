@@ -8,12 +8,17 @@ import { useAsync } from "@/shared/hooks/useAsync";
 import { ApiError, getFriendlyError } from "@/shared/lib/api/http";
 import { EmptyState, ErrorState, LoadingBlock } from "@/features/cliente/components/StateViews";
 import { StatusBadge } from "@/features/cliente/components/StatusBadge";
-import { todayIso, parseIsoDate, formatRelativeDate, isFuture, toIsoDate } from "@/features/cliente/utils/dates";
+import {
+  todayIso,
+  parseIsoDate,
+  formatRelativeDate,
+  isFuture,
+  toIsoDate,
+} from "@/features/cliente/utils/dates";
 import { useProvider } from "../context/ProviderContext";
 import { PageTitle, StatCard } from "../components/ProviderUi";
-import { summarize } from "@/features/cliente/services/reviewService";
 import { listProviderAppointments } from "../services/providerAppointmentService";
-import { listMyReviews } from "../services/providerReviewService";
+import { getMyReviewSummary } from "../services/providerReviewService";
 
 const WEEK_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"] as const;
 const UPCOMING_COUNT = 5;
@@ -31,22 +36,33 @@ export default function ProviderHome() {
 
   // GET /agendamentos/me (prestador): base dos indicadores, dos próximos atendimentos e do gráfico semanal.
   const appointments = useAsync(listProviderAppointments, `provider-appointments:${uid}`, uid !== "");
-  const reviews = useAsync(listMyReviews, `provider-reviews:${uid}`, uid !== "");
-  const rating = reviews.data ? summarize(reviews.data) : null;
+  const reviews = useAsync(
+    getMyReviewSummary,
+    `provider-reviews:${uid}`,
+    uid !== "" && hasProfessionalProfile,
+  );
+  const rating = reviews.data;
   const list = appointments.data ?? [];
   const today = todayIso();
   const month = today.slice(0, 7);
   const pending = list.filter((item) => item.status === "requested").length;
   const todayCount = list.filter((item) => item.date === today && item.status !== "cancelled").length;
-  const completedThisMonth = list.filter((item) => item.status === "completed" && item.date.startsWith(month)).length;
+  const completedThisMonth = list.filter(
+    (item) => item.status === "completed" && item.date.startsWith(month),
+  ).length;
   const shown = (value: number) => (appointments.data ? String(value) : "—");
   const notFound = appointments.error instanceof ApiError && appointments.error.status === 404;
   const upcoming = list
-    .filter((item) => (item.status === "requested" || item.status === "confirmed") && isFuture(item.date, item.time))
+    .filter(
+      (item) =>
+        (item.status === "requested" || item.status === "confirmed") && isFuture(item.date, item.time),
+    )
     .slice(0, UPCOMING_COUNT);
   const weekStart = startOfWeek(parseIsoDate(todayIso()));
   const week = WEEK_LABELS.map((label, index) => {
-    const day = toIsoDate(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + index));
+    const day = toIsoDate(
+      new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + index),
+    );
     return { label, total: list.filter((item) => item.status === "completed" && item.date === day).length };
   });
   const weekMax = Math.max(1, ...week.map((item) => item.total));
@@ -63,20 +79,37 @@ export default function ProviderHome() {
       <section className="rounded-2xl bg-white p-6 shadow-sm">
         <h2 className="text-lg font-bold text-gray-900">{displayName ? `Olá, ${displayName}!` : "Olá!"}</h2>
         <p className="mt-1 text-sm text-gray-500">Acompanhe o desempenho e o andamento da sua oficina.</p>
-        {error && <div className="mt-4"><Alert tone="error">{error}</Alert></div>}
+        {error && (
+          <div className="mt-4">
+            <Alert tone="error">{error}</Alert>
+          </div>
+        )}
         {!error && !loaded && <LoadingBlock />}
         {loaded && profile && !hasProfessionalProfile && (
-          <div className="mt-4"><Alert tone="info">Complete seu perfil profissional em <Link href={routes.providerProfile} className="underline">Meu Perfil</Link> para aparecer na busca e configurar sua agenda.</Alert></div>
+          <div className="mt-4">
+            <Alert tone="info">
+              Complete seu perfil profissional em{" "}
+              <Link href={routes.providerProfile} className="underline">
+                Meu Perfil
+              </Link>{" "}
+              para aparecer na busca e configurar sua agenda.
+            </Alert>
+          </div>
         )}
         {loaded && !profile && !error && (
-          <div className="mt-4"><Alert tone="error">Perfil profissional não encontrado. Contate o suporte.</Alert></div>
+          <div className="mt-4">
+            <Alert tone="error">Perfil profissional não encontrado. Contate o suporte.</Alert>
+          </div>
         )}
       </section>
 
       {notFound && (
         <Alert tone="info">
           Seu cadastro ainda não existe na API. Complete o seu perfil em{" "}
-          <Link href={routes.providerProfile} className="font-semibold underline">Meu Perfil</Link> para receber agendamentos.
+          <Link href={routes.providerProfile} className="font-semibold underline">
+            Meu Perfil
+          </Link>{" "}
+          para receber agendamentos.
         </Alert>
       )}
       {appointments.error !== null && !notFound && (
@@ -87,12 +120,23 @@ export default function ProviderHome() {
         <StatCard label="Solicitações Pendentes" value={shown(pending)} />
         <StatCard label="Agendamentos de Hoje" value={shown(todayCount)} />
         <StatCard label="Concluídos este Mês" value={shown(completedThisMonth)} />
-        <StatCard label="Avaliação Média" value={rating ? `${rating.average.toFixed(1)} (${rating.count})` : "Indisponível"} />
+        <StatCard
+          label="Avaliação Média"
+          value={
+            rating?.mediaGeral != null
+              ? `${rating.mediaGeral.toFixed(1)} (${rating.quantidade})`
+              : reviews.error
+                ? "Indisponível"
+                : "Sem avaliações"
+          }
+        />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl bg-white p-6 shadow-sm" aria-labelledby="proximos">
-          <h2 id="proximos" className="mb-4 text-sm font-bold text-gray-900">Próximos Atendimentos</h2>
+          <h2 id="proximos" className="mb-4 text-sm font-bold text-gray-900">
+            Próximos Atendimentos
+          </h2>
           {appointments.loading ? (
             <LoadingBlock label="Carregando atendimentos..." />
           ) : upcoming.length === 0 ? (
@@ -114,15 +158,23 @@ export default function ProviderHome() {
           )}
         </section>
         <section className="rounded-2xl bg-white p-6 shadow-sm" aria-labelledby="desempenho">
-          <h2 id="desempenho" className="mb-4 text-sm font-bold text-gray-900">Desempenho Semanal (Serviços Concluídos)</h2>
+          <h2 id="desempenho" className="mb-4 text-sm font-bold text-gray-900">
+            Desempenho Semanal (Serviços Concluídos)
+          </h2>
           {appointments.loading ? (
             <LoadingBlock label="Carregando desempenho..." />
           ) : !appointments.data || week.every((item) => item.total === 0) ? (
             <EmptyState title="Sem dados para exibir">O gráfico semanal aparecerá aqui.</EmptyState>
           ) : (
-            <ul className="flex h-40 items-end justify-between gap-2" aria-label="Serviços concluídos por dia da semana">
+            <ul
+              className="flex h-40 items-end justify-between gap-2"
+              aria-label="Serviços concluídos por dia da semana"
+            >
               {week.map((item) => (
-                <li key={item.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1 text-[11px] text-gray-500">
+                <li
+                  key={item.label}
+                  className="flex h-full flex-1 flex-col items-center justify-end gap-1 text-[11px] text-gray-500"
+                >
                   <span className="font-semibold text-gray-700">{item.total}</span>
                   <span
                     aria-hidden
@@ -138,7 +190,9 @@ export default function ProviderHome() {
       </div>
 
       <section className="rounded-2xl bg-white p-6 shadow-sm" aria-labelledby="andamento">
-        <h2 id="andamento" className="mb-4 text-sm font-bold text-orange-500">Andamento do cadastro</h2>
+        <h2 id="andamento" className="mb-4 text-sm font-bold text-orange-500">
+          Andamento do cadastro
+        </h2>
         <ol className="space-y-3">
           {steps.map((step, index) => {
             const current = !step.done && steps.slice(0, index).every((previous) => previous.done);
@@ -153,7 +207,9 @@ export default function ProviderHome() {
                 )}
                 <span>
                   {step.label}
-                  <span className="sr-only">{step.done ? " (concluída)" : current ? " (em andamento)" : " (pendente)"}</span>
+                  <span className="sr-only">
+                    {step.done ? " (concluída)" : current ? " (em andamento)" : " (pendente)"}
+                  </span>
                 </span>
               </li>
             );
@@ -163,7 +219,9 @@ export default function ProviderHome() {
 
       {profile && (
         <section className="rounded-2xl bg-white p-6 shadow-sm" aria-labelledby="dados-empresa">
-          <h2 id="dados-empresa" className="mb-4 text-sm font-bold text-orange-500">Dados da oficina</h2>
+          <h2 id="dados-empresa" className="mb-4 text-sm font-bold text-orange-500">
+            Dados da oficina
+          </h2>
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <Item label="Empresa / Oficina" value={profile.displayName} />
             <Item label="E-mail" value={email ?? "—"} />

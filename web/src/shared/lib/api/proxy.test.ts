@@ -1,5 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { isPublicApiRequest } from "./publicRoutes";
 import { proxyApiRequest } from "./proxy";
 
 const originalFetch = globalThis.fetch;
@@ -108,4 +109,21 @@ test("preserva upload multipart e conteúdo binário de imagem", async () => {
   );
   assert.equal(response.headers.get("content-type"), "image/png");
   assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
+});
+
+test("consultas públicas de avaliações preservam autenticação nas rotas pessoais e de escrita", () => {
+  assert.equal(isPublicApiRequest("GET", "/avaliacoes/resumos"), true);
+  assert.equal(isPublicApiRequest("GET", "/prestadores/oficina/avaliacoes"), true);
+  assert.equal(isPublicApiRequest("GET", "/prestadores/oficina/avaliacoes/resumo"), true);
+  for (const path of [
+    "/avaliacoes/me",
+    "/avaliacoes/agendamento/123",
+    "/prestadores/me/avaliacoes",
+    "/prestadores/me/avaliacoes/resumo",
+  ]) {
+    assert.equal(isPublicApiRequest("GET", path), false);
+  }
+  assert.equal(isPublicApiRequest("POST", "/avaliacoes"), false);
+  assert.equal(isPublicApiRequest("PUT", "/avaliacoes/123"), false);
+  assert.equal(isPublicApiRequest("DELETE", "/avaliacoes/123"), false);
 });
