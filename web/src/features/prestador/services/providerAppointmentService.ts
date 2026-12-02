@@ -21,7 +21,13 @@ export async function listProviderAppointments(): Promise<ProviderAppointment[]>
     .map<ProviderAppointment>((item) => ({
       id: item.id,
       clientId: item.clienteId,
-      specialtyName: specialtyNames.get(item.especialidadeId) ?? "Serviço",
+      clientName: item.clienteNome ?? "Cliente",
+      vehicleType: item.veiculoTipo ?? "Não informado",
+      vehicleModel: item.veiculoModelo ?? "Não informado",
+      description: item.descricaoProblema ?? "",
+      specialtyName: (item.especialidadeIds ?? [item.especialidadeId])
+        .map((id) => specialtyNames.get(id) ?? "Serviço")
+        .join(", "),
       date: item.data,
       time: formatTime(item.horaInicio),
       status: toAppointmentStatus(item.status),

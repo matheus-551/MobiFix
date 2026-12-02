@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Camera } from "lucide-react";
 import { Alert } from "@/shared/components/Alert";
 import { Button } from "@/shared/components/Button";
 import { SelectField, TextField } from "@/shared/components/FormControls";
@@ -23,7 +22,11 @@ interface Values {
 }
 
 function toValues(profile: ClientProfile): Values {
-  return { fullName: `${profile.firstName} ${profile.lastName}`.trim(), phone: formatPhone(profile.phone), state: profile.state };
+  return {
+    fullName: `${profile.firstName} ${profile.lastName}`.trim(),
+    phone: formatPhone(profile.phone),
+    state: profile.state,
+  };
 }
 
 /** "Maria da Silva" → nome "Maria", sobrenome "da Silva" (a API guarda os dois separados). */
@@ -76,8 +79,20 @@ export function ProfileInfoForm({ initial }: { initial: ClientProfile }) {
     setSaving(true);
     setFeedback(null);
     try {
-      await updateClientProfile({ uid, email, currentProfile: initial, firstName, lastName, phone: values.phone, state: values.state });
-      const next = { fullName: `${firstName} ${lastName}`, phone: formatPhone(values.phone), state: values.state };
+      await updateClientProfile({
+        uid,
+        email,
+        currentProfile: initial,
+        firstName,
+        lastName,
+        phone: values.phone,
+        state: values.state,
+      });
+      const next = {
+        fullName: `${firstName} ${lastName}`,
+        phone: formatPhone(values.phone),
+        state: values.state,
+      };
       setSaved(next);
       setValues(next);
       reloadProfile();
@@ -90,33 +105,15 @@ export function ProfileInfoForm({ initial }: { initial: ClientProfile }) {
   }
 
   return (
-    <section aria-labelledby="profile-info-title" className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8">
+    <section
+      aria-labelledby="profile-info-title"
+      className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8"
+    >
       <h2 id="profile-info-title" className="border-b border-gray-100 pb-4 text-base font-bold text-gray-900">
         Informações do Perfil
       </h2>
 
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
-        <div className="flex items-center gap-4">
-          <span
-            aria-hidden
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-orange-100 text-2xl font-bold text-orange-600"
-          >
-            {(splitName(saved.fullName).firstName || "?").charAt(0).toUpperCase()}
-          </span>
-          <div>
-            <button
-              type="button"
-              disabled
-              title="Indisponível: a API ainda não permite enviar foto de perfil."
-              className="inline-flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md bg-orange-200 px-3 text-xs font-semibold text-white"
-            >
-              <Camera aria-hidden className="h-3.5 w-3.5" />
-              Alterar Foto
-            </button>
-            <p className="mt-1 text-[11px] text-gray-500">PNG ou JPG até 5MB · indisponível no momento</p>
-          </div>
-        </div>
-
         {feedback && <Alert tone={feedback.tone}>{feedback.message}</Alert>}
 
         <div className="grid gap-5 sm:grid-cols-2">

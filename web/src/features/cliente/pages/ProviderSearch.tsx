@@ -9,7 +9,12 @@ import { Button } from "@/shared/components/Button";
 import { useAsync } from "@/shared/hooks/useAsync";
 import { getFriendlyError } from "@/shared/lib/api/http";
 import { useClient } from "../context/ClientContext";
-import { EMPTY_FILTERS, ProviderFiltersForm, filtersToParams, type FilterValues } from "../components/ProviderFiltersForm";
+import {
+  EMPTY_FILTERS,
+  ProviderFiltersForm,
+  filtersToParams,
+  type FilterValues,
+} from "../components/ProviderFiltersForm";
 import { ProviderCard, ProviderCardSkeleton } from "../components/ProviderCard";
 import { EmptyState, ErrorState } from "../components/StateViews";
 import { listSpecialties, listVehicleTypes } from "../services/catalogService";
@@ -33,7 +38,7 @@ export default function ProviderSearch() {
   const nearby = useAsync(
     async () => {
       const page = await searchProviders({ uf: uf || undefined }, 0, NEARBY_COUNT);
-      const ratings = await getProviderRatings();
+      const ratings = await getProviderRatings(page.content.map((provider) => provider.id));
       return { page, ratings };
     },
     `nearby:${uf}`,
@@ -66,7 +71,8 @@ export default function ProviderSearch() {
           disabled={catalogs.loading}
         />
         <p className="mt-3 text-xs text-gray-400">
-          A API filtra por tipo de veículo, especialidade, estado e cidade. Avaliação mínima ainda não está disponível.
+          A API filtra por tipo de veículo, especialidade, estado e cidade. Avaliação mínima ainda não está
+          disponível.
         </p>
         <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <div className="sm:w-40">
@@ -103,12 +109,19 @@ export default function ProviderSearch() {
           <>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {nearby.data.page.content.map((provider) => (
-                <ProviderCard key={provider.id} provider={provider} rating={nearby.data?.ratings[provider.id]} />
+                <ProviderCard
+                  key={provider.id}
+                  provider={provider}
+                  rating={nearby.data?.ratings[provider.id]}
+                />
               ))}
             </div>
             {nearby.data.page.totalElements > NEARBY_COUNT && (
               <p className="mt-4 text-sm">
-                <Link href={`${routes.clientResults}?${uf ? `uf=${uf}` : ""}`} className="font-semibold text-orange-500 hover:underline">
+                <Link
+                  href={`${routes.clientResults}?${uf ? `uf=${uf}` : ""}`}
+                  className="font-semibold text-orange-500 hover:underline"
+                >
                   Ver todos os {nearby.data.page.totalElements} prestadores
                 </Link>
               </p>

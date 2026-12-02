@@ -9,13 +9,30 @@ import { Button } from "@/shared/components/Button";
 import { ApiError, getFriendlyError } from "@/shared/lib/api/http";
 import { useAsync } from "@/shared/hooks/useAsync";
 import { EmptyState, ErrorState, LoadingBlock } from "@/features/cliente/components/StateViews";
-import { formatDateBr, formatTime, isFuture, pad, parseIsoDate, todayIso, toIsoDate } from "@/features/cliente/utils/dates";
+import {
+  formatDateBr,
+  formatTime,
+  isFuture,
+  pad,
+  parseIsoDate,
+  todayIso,
+  toIsoDate,
+} from "@/features/cliente/utils/dates";
+import { SlotEditor } from "../components/SlotEditor";
 import { PageTitle } from "../components/ProviderUi";
 import { createSlot, listMySlots, updateSlot } from "../services/providerApiService";
 import type { ApiSlot } from "../types";
 
 const DAY_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"] as const;
-const CONFIG_DAYS = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"] as const;
+const CONFIG_DAYS = [
+  "Segunda-feira",
+  "Terça-feira",
+  "Quarta-feira",
+  "Quinta-feira",
+  "Sexta-feira",
+  "Sábado",
+  "Domingo",
+] as const;
 const HOURS = Array.from({ length: 17 }, (_, index) => index + 6); // 06h–22h
 const CHUNK_SIZE = 8;
 
@@ -49,6 +66,7 @@ function isPast(slotDate: string, time: string): boolean {
 type Feedback = { tone: "success" | "error" | "info"; text: string } | null;
 
 export default function ProviderSchedule() {
+  const [editing, setEditing] = useState<ApiSlot | null>(null);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(parseIsoDate(todayIso())));
   const [days, setDays] = useState<DayConfig[]>(INITIAL_DAYS);
   const [capacity, setCapacity] = useState("3");
@@ -108,10 +126,15 @@ export default function ProviderSchedule() {
         if (isPast(date, time)) return;
         const existing = daySlots.find((slot) => formatTime(slot.horaInicio) === time);
         if (!existing) operations.push(() => createSlot(date, time, total));
-        else if (existing.bloqueado || existing.capacidadeTotal !== total) operations.push(() => updateSlot(existing.id, total, false));
+        else if (existing.bloqueado || existing.capacidadeTotal !== total)
+          operations.push(() => updateSlot(existing.id, total, false));
       });
       daySlots.forEach((slot) => {
-        if (!wanted.has(formatTime(slot.horaInicio)) && !slot.bloqueado && !isPast(slot.data, slot.horaInicio)) {
+        if (
+          !wanted.has(formatTime(slot.horaInicio)) &&
+          !slot.bloqueado &&
+          !isPast(slot.data, slot.horaInicio)
+        ) {
           operations.push(() => updateSlot(slot.id, slot.capacidadeTotal, true));
         }
       });
@@ -125,7 +148,9 @@ export default function ProviderSchedule() {
     setSaving(true);
     let failures = 0;
     for (let start = 0; start < operations.length; start += CHUNK_SIZE) {
-      const results = await Promise.allSettled(operations.slice(start, start + CHUNK_SIZE).map((run) => run()));
+      const results = await Promise.allSettled(
+        operations.slice(start, start + CHUNK_SIZE).map((run) => run()),
+      );
       failures += results.filter((result) => result.status === "rejected").length;
     }
     setSaving(false);
@@ -133,7 +158,10 @@ export default function ProviderSchedule() {
     setFeedback(
       failures === 0
         ? { tone: "success", text: "Disponibilidade salva com sucesso." }
-        : { tone: "error", text: `${failures} de ${operations.length} alterações não puderam ser salvas. Tente novamente.` },
+        : {
+            tone: "error",
+            text: `${failures} de ${operations.length} alterações não puderam ser salvas. Tente novamente.`,
+          },
     );
   }
 
@@ -144,16 +172,30 @@ export default function ProviderSchedule() {
       <PageTitle title="Agenda e Disponibilidade" />
       {feedback && <Alert tone={feedback.tone}>{feedback.text}</Alert>}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+      <div className="space-y-6">
         <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-6" aria-labelledby="semana">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="semana" className="text-sm font-bold text-gray-900">Visualização Semanal</h2>
+            <h2 id="semana" className="text-sm font-bold text-gray-900">
+              Visualização Semanal
+            </h2>
             <div className="flex items-center gap-2 text-sm text-gray-600">
-              <button type="button" aria-label="Semana anterior" onClick={() => changeWeek(-1)} className="rounded-lg p-1.5 hover:bg-gray-100">
+              <button
+                type="button"
+                aria-label="Semana anterior"
+                onClick={() => changeWeek(-1)}
+                className="rounded-lg p-1.5 hover:bg-gray-100"
+              >
                 <ChevronLeft aria-hidden className="h-4 w-4" />
               </button>
-              <span>{formatDateBr(from)} a {formatDateBr(to)}</span>
-              <button type="button" aria-label="Próxima semana" onClick={() => changeWeek(1)} className="rounded-lg p-1.5 hover:bg-gray-100">
+              <span>
+                {formatDateBr(from)} a {formatDateBr(to)}
+              </span>
+              <button
+                type="button"
+                aria-label="Próxima semana"
+                onClick={() => changeWeek(1)}
+                className="rounded-lg p-1.5 hover:bg-gray-100"
+              >
                 <ChevronRight aria-hidden className="h-4 w-4" />
               </button>
             </div>
@@ -163,22 +205,34 @@ export default function ProviderSchedule() {
           {notFound && (
             <Alert tone="info">
               Seu perfil profissional ainda não existe na API. Complete-o em{" "}
-              <Link href={routes.providerProfile} className="font-semibold underline">Meu Perfil</Link> para gerenciar a agenda.
+              <Link href={routes.providerProfile} className="font-semibold underline">
+                Meu Perfil
+              </Link>{" "}
+              para gerenciar a agenda.
             </Alert>
           )}
           {error !== null && !notFound && <ErrorState message={getFriendlyError(error)} onRetry={reload} />}
-          {slots && slots.length === 0 && <EmptyState title="Sem horários nesta semana">Use a configuração ao lado para criar sua disponibilidade.</EmptyState>}
+          {slots && slots.length === 0 && (
+            <EmptyState title="Sem horários nesta semana">
+              Use a configuração ao lado para criar sua disponibilidade.
+            </EmptyState>
+          )}
           {slots && slots.length > 0 && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7">
               {dates.map((date, index) => {
                 const iso = toIsoDate(date);
-                const daySlots = slots.filter((slot) => slot.data === iso).sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
+                const daySlots = slots
+                  .filter((slot) => slot.data === iso)
+                  .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
                 return (
-                  <div key={iso} className="rounded-xl border border-gray-100 p-2">
+                  <div key={iso} className="rounded-xl border border-gray-200 bg-gray-50/50 p-3">
                     <p className="text-center text-xs font-bold text-gray-700">
-                      {DAY_SHORT[index]} <span className="font-normal text-gray-400">{pad(date.getDate())}/{pad(date.getMonth() + 1)}</span>
+                      {DAY_SHORT[index]}{" "}
+                      <span className="font-normal text-gray-400">
+                        {pad(date.getDate())}/{pad(date.getMonth() + 1)}
+                      </span>
                     </p>
-                    <ul className="mt-2 space-y-1">
+                    <ul className="mt-3 space-y-3">
                       {daySlots.length === 0 && <li className="text-center text-[11px] text-gray-300">—</li>}
                       {daySlots.map((slot) => {
                         const past = isPast(slot.data, slot.horaInicio);
@@ -186,15 +240,25 @@ export default function ProviderSchedule() {
                           <li key={slot.id}>
                             <button
                               type="button"
-                              disabled={past || busySlot === slot.id}
+                              disabled={past || saving || busySlot !== null}
                               onClick={() => void toggleBlocked(slot)}
                               aria-label={`${formatTime(slot.horaInicio)}, ${slot.bloqueado ? "bloqueado" : `${slot.capacidadeTotal} vagas`}. ${past ? "Horário passado" : slot.bloqueado ? "Liberar" : "Bloquear"}`}
-                              className={`flex w-full items-center justify-between rounded-md px-2 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                                slot.bloqueado ? "bg-gray-100 text-gray-500" : "bg-green-50 text-green-700 hover:bg-green-100"
+                              className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                                slot.bloqueado
+                                  ? "bg-gray-100 text-gray-500"
+                                  : "bg-green-50 text-green-700 hover:bg-green-100"
                               }`}
                             >
                               <span>{formatTime(slot.horaInicio)}</span>
                               <span>{slot.bloqueado ? "Bloq." : `${slot.capacidadeTotal} vg`}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={past || saving || busySlot !== null}
+                              onClick={() => setEditing(slot)}
+                              className="mt-1 w-full rounded-md border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50"
+                            >
+                              Editar horário
                             </button>
                           </li>
                         );
@@ -205,12 +269,16 @@ export default function ProviderSchedule() {
               })}
             </div>
           )}
-          <p className="mt-3 text-xs text-gray-500">Toque em um horário futuro para bloqueá-lo ou liberá-lo.</p>
+          <p className="mt-3 text-xs text-gray-500">
+            Toque em um horário futuro para bloqueá-lo ou liberá-lo.
+          </p>
         </section>
 
         <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-6" aria-labelledby="config">
-          <h2 id="config" className="mb-4 text-sm font-bold text-gray-900">Configurar Disponibilidade</h2>
-          <ul className="space-y-3">
+          <h2 id="config" className="mb-4 text-sm font-bold text-gray-900">
+            Configurar Disponibilidade
+          </h2>
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
             {CONFIG_DAYS.map((label, index) => (
               <li key={label} className="space-y-1.5">
                 <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
@@ -230,7 +298,11 @@ export default function ProviderSchedule() {
                     onChange={(event) => updateDay(index, { start: Number(event.target.value) })}
                     className="h-8 rounded-md border border-gray-200 bg-white px-2 disabled:bg-gray-50"
                   >
-                    {HOURS.map((hour) => <option key={hour} value={hour}>{pad(hour)}:00</option>)}
+                    {HOURS.map((hour) => (
+                      <option key={hour} value={hour}>
+                        {pad(hour)}:00
+                      </option>
+                    ))}
                   </select>
                   <span aria-hidden>às</span>
                   <select
@@ -240,15 +312,21 @@ export default function ProviderSchedule() {
                     onChange={(event) => updateDay(index, { end: Number(event.target.value) })}
                     className="h-8 rounded-md border border-gray-200 bg-white px-2 disabled:bg-gray-50"
                   >
-                    {HOURS.map((hour) => <option key={hour} value={hour}>{pad(hour)}:00</option>)}
+                    {HOURS.map((hour) => (
+                      <option key={hour} value={hour}>
+                        {pad(hour)}:00
+                      </option>
+                    ))}
                   </select>
                 </div>
               </li>
             ))}
           </ul>
 
-          <div className="mt-5">
-            <label htmlFor="vagas" className="mb-1.5 block text-xs font-semibold text-gray-700">Vagas por horário</label>
+          <div className="mt-5 max-w-xs">
+            <label htmlFor="vagas" className="mb-1.5 block text-xs font-semibold text-gray-700">
+              Vagas por horário
+            </label>
             <input
               id="vagas"
               type="number"
@@ -262,15 +340,33 @@ export default function ProviderSchedule() {
           </div>
 
           <p className="mt-3 text-xs text-gray-500">
-            Aplica-se à semana exibida. Horários que já passaram não são alterados; dias desmarcados e horas fora do intervalo ficam bloqueados.
+            Aplica-se à semana exibida. Horários que já passaram não são alterados; dias desmarcados e horas
+            fora do intervalo ficam bloqueados.
           </p>
           <div className="mt-4">
-            <Button onClick={() => void handleSave()} loading={saving} loadingLabel="Salvando..." disabled={Boolean(error) || loading}>
+            <Button
+              onClick={() => void handleSave()}
+              loading={saving}
+              loadingLabel="Salvando..."
+              disabled={Boolean(error) || loading}
+            >
               Salvar Disponibilidade
             </Button>
           </div>
         </section>
       </div>
+      {editing && (
+        <SlotEditor
+          slot={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(date) => {
+            setEditing(null);
+            setWeekStart(startOfWeek(parseIsoDate(date)));
+            reload();
+            setFeedback({ tone: "success", text: "Horário atualizado." });
+          }}
+        />
+      )}
     </>
   );
 }

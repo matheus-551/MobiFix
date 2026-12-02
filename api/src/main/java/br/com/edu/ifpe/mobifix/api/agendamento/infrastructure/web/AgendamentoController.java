@@ -63,7 +63,9 @@ public class AgendamentoController {
                                 new CriarAgendamentoCommand(
                                         request.veiculoId(),
                                         request.horarioId(),
-                                        request.especialidadeId())));
+                                        request.especialidadeId(),
+                                        request.especialidadeIds(),
+                                        request.descricaoProblema())));
         var location =
                 ServletUriComponentsBuilder.fromCurrentContextPath()
                         .path("/api/v1/agendamentos/{id}")

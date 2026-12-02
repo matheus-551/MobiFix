@@ -17,6 +17,7 @@ import br.com.edu.ifpe.mobifix.api.veiculo.domain.model.Veiculo;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /** Regras independentes do Spring. O adapter transacional mantém os bloqueios até o commit. */
@@ -54,7 +55,7 @@ public class GerenciarAgendamentos implements Agendamentos {
                                 new RecursoAgendamentoNaoEncontradoException(
                                         "Horário não encontrado."));
 
-        validarDisponibilidade(veiculo, horario, command.especialidadeId());
+        validarDisponibilidade(veiculo, horario, command.especialidadeIds());
 
         return agendamentos.salvar(
                 new Agendamento(
@@ -67,7 +68,9 @@ public class GerenciarAgendamentos implements Agendamentos {
                         horario.data(),
                         horario.horaInicio(),
                         StatusAgendamento.PENDENTE,
-                        clock.instant()));
+                        clock.instant(),
+                        command.especialidadeIds(),
+                        command.descricaoProblema()));
     }
 
     @Override
@@ -212,7 +215,7 @@ public class GerenciarAgendamentos implements Agendamentos {
                     "O novo horário deve pertencer ao mesmo prestador.");
         }
 
-        validarDisponibilidade(veiculo, destino, atual.especialidadeId());
+        validarDisponibilidade(veiculo, destino, atual.especialidadeIds());
 
         return agendamentos.atualizar(
                 atual.remarcar(
@@ -224,7 +227,7 @@ public class GerenciarAgendamentos implements Agendamentos {
     }
 
     private void validarDisponibilidade(
-            Veiculo veiculo, HorarioAtendimento horario, Long especialidadeId) {
+            Veiculo veiculo, HorarioAtendimento horario, List<Long> especialidadeIds) {
         if (!LocalDateTime.of(horario.data(), horario.horaInicio())
                 .isAfter(LocalDateTime.now(clock))) {
             throw new RegraAgendamentoException(
@@ -243,7 +246,7 @@ public class GerenciarAgendamentos implements Agendamentos {
         if (!prestador.tiposVeiculo().contains(veiculo.tipoVeiculoId())) {
             throw new RegraAgendamentoException("O prestador não atende o tipo deste veículo.");
         }
-        if (!prestador.especialidades().contains(especialidadeId)) {
+        if (!prestador.especialidades().containsAll(especialidadeIds)) {
             throw new RegraAgendamentoException(
                     "O prestador não atende a especialidade solicitada.");
         }

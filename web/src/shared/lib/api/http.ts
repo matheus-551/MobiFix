@@ -31,6 +31,7 @@ interface RequestOptions {
   query?: Query;
   body?: unknown;
   signal?: AbortSignal;
+  responseType?: "json" | "blob";
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -69,7 +70,11 @@ async function toApiError(response: Response): Promise<ApiError> {
   let fieldErrors: { field: string; message: string }[] = [];
   try {
     // Erros da API seguem o formato ProblemDetail (RFC 9457): { status, title, detail, errors? }.
-    const problem = (await response.json()) as { detail?: string; title?: string; errors?: typeof fieldErrors };
+    const problem = (await response.json()) as {
+      detail?: string;
+      title?: string;
+      errors?: typeof fieldErrors;
+    };
     if (problem.detail) message = problem.detail;
     else if (problem.title) message = problem.title;
     if (Array.isArray(problem.errors)) fieldErrors = problem.errors;
@@ -105,11 +110,11 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method,
       signal: timeout.signal,
       headers: {
-        Accept: "application/json",
+        Accept: options.responseType === "blob" ? "image/jpeg,image/png" : "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(body !== undefined && !(body instanceof FormData) ? { "Content-Type": "application/json" } : {}),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
   }
@@ -135,6 +140,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
     if (!response.ok) throw await toApiError(response);
     if (response.status === 204) return undefined as T;
+    if (options.responseType === "blob") return (await response.blob()) as T;
     const text = await response.text();
     return (text ? JSON.parse(text) : undefined) as T;
   } catch (error) {

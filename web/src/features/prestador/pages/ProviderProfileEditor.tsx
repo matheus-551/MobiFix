@@ -1,10 +1,12 @@
 "use client";
 
+import { ProfilePhotoEditor } from "@/shared/components/ProfilePhotoEditor";
+import { BRAZILIAN_STATES } from "@/shared/constants/catalog";
+import { AddressFields } from "@/shared/components/AddressFields";
 import { useState, type FormEvent } from "react";
 import { Alert } from "@/shared/components/Alert";
 import { Button } from "@/shared/components/Button";
-import { SelectField, TextField } from "@/shared/components/FormControls";
-import { BRAZILIAN_STATES } from "@/shared/constants/catalog";
+import { TextField } from "@/shared/components/FormControls";
 import { getFriendlyError } from "@/shared/lib/api/http";
 import { useAsync } from "@/shared/hooks/useAsync";
 import { onlyDigits } from "@/shared/utils/format";
@@ -116,15 +118,26 @@ function CheckGroup({
           <label
             key={item.id}
             className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-              selected.includes(item.id) ? "border-orange-400 bg-orange-50 text-orange-700" : "border-gray-200 text-gray-600 hover:bg-gray-50"
+              selected.includes(item.id)
+                ? "border-orange-400 bg-orange-50 text-orange-700"
+                : "border-gray-200 text-gray-600 hover:bg-gray-50"
             }`}
           >
-            <input type="checkbox" checked={selected.includes(item.id)} onChange={() => onToggle(item.id)} className="h-3.5 w-3.5 accent-orange-500" />
+            <input
+              type="checkbox"
+              checked={selected.includes(item.id)}
+              onChange={() => onToggle(item.id)}
+              className="h-3.5 w-3.5 accent-orange-500"
+            />
             {item.nome}
           </label>
         ))}
       </div>
-      {error && <p role="alert" className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
     </fieldset>
   );
 }
@@ -149,13 +162,28 @@ export default function ProviderProfileEditor() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
-  if (!profile) return <><PageTitle title="Editar Perfil do Prestador" /><LoadingBlock /></>;
-  if (loading) return <><PageTitle title="Editar Perfil do Prestador" /><LoadingBlock label="Carregando perfil..." /></>;
+  if (!profile)
+    return (
+      <>
+        <PageTitle title="Editar Perfil do Prestador" />
+        <LoadingBlock />
+      </>
+    );
+  if (loading)
+    return (
+      <>
+        <PageTitle title="Editar Perfil do Prestador" />
+        <LoadingBlock label="Carregando perfil..." />
+      </>
+    );
   if (error || !data) {
     return (
       <>
         <PageTitle title="Editar Perfil do Prestador" />
-        <ErrorState message={error ? getFriendlyError(error) : "Não foi possível carregar o perfil."} onRetry={reload} />
+        <ErrorState
+          message={error ? getFriendlyError(error) : "Não foi possível carregar o perfil."}
+          onRetry={reload}
+        />
       </>
     );
   }
@@ -198,7 +226,10 @@ export default function ProviderProfileEditor() {
       setCreated(true);
       reloadProfile();
       setDraft(initialForm(saved, providerProfile));
-      setFeedback({ tone: "success", text: exists ? "Perfil atualizado com sucesso." : "Perfil cadastrado com sucesso." });
+      setFeedback({
+        tone: "success",
+        text: exists ? "Perfil atualizado com sucesso." : "Perfil cadastrado com sucesso.",
+      });
     } catch (failure) {
       setFeedback({ tone: "error", text: getFriendlyError(failure) });
     } finally {
@@ -211,16 +242,28 @@ export default function ProviderProfileEditor() {
       <PageTitle title="Editar Perfil do Prestador" />
       {!exists && (
         <Alert tone="info">
-          Seu perfil profissional ainda não está cadastrado na API. Revise os dados abaixo e salve para que clientes possam encontrá-lo.
+          Seu perfil profissional ainda não está cadastrado na API. Revise os dados abaixo e salve para que
+          clientes possam encontrá-lo.
         </Alert>
       )}
       {feedback && <Alert tone={feedback.tone}>{feedback.text}</Alert>}
-
-      <form onSubmit={handleSubmit} noValidate className="space-y-6 rounded-2xl bg-white p-4 shadow-sm sm:p-6">
-        <TextField label="Nome Fantasia da Oficina" value={form.nomeFantasia} error={errors.nomeFantasia} maxLength={150} onChange={(e) => setField("nomeFantasia", e.target.value)} />
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="space-y-6 rounded-2xl bg-white p-4 shadow-sm sm:p-6"
+      >
+        <TextField
+          label="Nome Fantasia da Oficina"
+          value={form.nomeFantasia}
+          error={errors.nomeFantasia}
+          maxLength={150}
+          onChange={(e) => setField("nomeFantasia", e.target.value)}
+        />
 
         <div>
-          <label htmlFor="descricao" className="mb-1.5 block text-xs font-semibold text-gray-700">Descrição da Oficina</label>
+          <label htmlFor="descricao" className="mb-1.5 block text-xs font-semibold text-gray-700">
+            Descrição da Oficina
+          </label>
           <textarea
             id="descricao"
             rows={4}
@@ -230,28 +273,26 @@ export default function ProviderProfileEditor() {
             onChange={(e) => setField("descricao", e.target.value)}
             className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-200"
           />
-          {errors.descricao && <p role="alert" className="mt-1 text-xs text-red-600">{errors.descricao}</p>}
+          {errors.descricao && (
+            <p role="alert" className="mt-1 text-xs text-red-600">
+              {errors.descricao}
+            </p>
+          )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Logradouro" required value={form.logradouro} error={errors.logradouro} maxLength={200} onChange={(e) => setField("logradouro", e.target.value)} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label="Número" required value={form.numero} error={errors.numero} maxLength={20} onChange={(e) => setField("numero", e.target.value)} />
-            <TextField label="Complemento" value={form.complemento} error={errors.complemento} maxLength={100} onChange={(e) => setField("complemento", e.target.value)} />
-          </div>
-          <TextField label="Bairro" required value={form.bairro} error={errors.bairro} maxLength={100} onChange={(e) => setField("bairro", e.target.value)} />
-          <TextField label="CEP" required inputMode="numeric" placeholder="00000-000" value={form.cep} error={errors.cep} onChange={(e) => setField("cep", formatCep(e.target.value))} />
-          <TextField label="Cidade" required value={form.cidade} error={errors.cidade} maxLength={100} onChange={(e) => setField("cidade", e.target.value)} />
-          <SelectField
-            label="Estado"
-            required
-            placeholder="Selecione"
-            value={form.uf}
-            error={errors.uf}
-            options={BRAZILIAN_STATES.map((state) => ({ value: state, label: state }))}
-            onChange={(e) => setField("uf", e.target.value)}
-          />
-        </div>
+        <AddressFields
+          value={{
+            logradouro: form.logradouro,
+            numero: form.numero,
+            complemento: form.complemento,
+            bairro: form.bairro,
+            cidade: form.cidade,
+            uf: form.uf,
+            cep: form.cep,
+          }}
+          errors={errors}
+          onChange={(address) => setDraft({ ...form, ...address })}
+        />
 
         <CheckGroup
           legend="Nossas Especialidades"
@@ -269,9 +310,12 @@ export default function ProviderProfileEditor() {
         />
 
         <div className="max-w-48">
-          <Button type="submit" loading={saving} loadingLabel="Salvando...">Salvar Perfil</Button>
+          <Button type="submit" loading={saving} loadingLabel="Salvando...">
+            Salvar Perfil
+          </Button>
         </div>
       </form>
+      <ProfilePhotoEditor name={profile.displayName} />
       <DeactivateAccountCard />
     </>
   );

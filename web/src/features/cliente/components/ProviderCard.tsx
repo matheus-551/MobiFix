@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ProfileAvatar } from "@/shared/components/ProfileAvatar";
 import { MapPin, Wrench } from "lucide-react";
 import { routes } from "@/routes";
 import type { PublicProvider, RatingSummary } from "../types";
@@ -7,7 +8,10 @@ import { RatingLine } from "./StarRating";
 /** A API não fornece fotos: a capa é um painel neutro com ícone. */
 export function ProviderCover({ className = "h-36" }: { className?: string }) {
   return (
-    <div aria-hidden className={`flex items-center justify-center bg-gradient-to-br from-gray-700 to-gray-900 ${className}`}>
+    <div
+      aria-hidden
+      className={`flex items-center justify-center bg-gradient-to-br from-gray-700 to-gray-900 ${className}`}
+    >
       <Wrench className="h-10 w-10 text-orange-400/80" />
     </div>
   );
@@ -31,6 +35,7 @@ export function ProviderCard({
     <article className="flex flex-col overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
       <ProviderCover />
       <div className="flex flex-1 flex-col gap-2.5 p-4">
+        <ProfileAvatar name={provider.nome} providerId={provider.id} />
         <h3 className="text-sm font-bold text-gray-900">{provider.nome}</h3>
         <ul className="flex flex-wrap gap-1.5" aria-label="Especialidades">
           {provider.especialidades.slice(0, MAX_CHIPS).map((item) => (
@@ -38,7 +43,9 @@ export function ProviderCard({
               {item.nome}
             </li>
           ))}
-          {extra > 0 && <li className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">+{extra}</li>}
+          {extra > 0 && (
+            <li className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">+{extra}</li>
+          )}
         </ul>
         <RatingLine rating={rating} loading={ratingLoading} />
         <p className="flex items-center gap-1.5 text-xs text-gray-500">

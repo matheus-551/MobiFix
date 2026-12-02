@@ -22,8 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Repository
 @Transactional(propagation = Propagation.MANDATORY)
@@ -51,24 +54,27 @@ public class AgendamentoPersistenceAdapter implements AgendamentoRepository {
 
     @Override
     public Agendamento salvar(Agendamento agendamento) {
-        return toDomain(
-                repository.saveAndFlush(
-                        new AgendamentoEntity(
-                                agendamento.id(),
-                                entityManager.getReference(
-                                        UsuarioEntity.class, agendamento.clienteId()),
-                                entityManager.getReference(
-                                        PerfilPrestadorEntity.class, agendamento.prestadorId()),
-                                entityManager.getReference(
-                                        VeiculoEntity.class, agendamento.veiculoId()),
-                                entityManager.getReference(
-                                        HorarioAtendimentoEntity.class, agendamento.horarioId()),
-                                entityManager.getReference(
-                                        EspecialidadeEntity.class, agendamento.especialidadeId()),
-                                agendamento.data(),
-                                agendamento.horaInicio(),
-                                agendamento.status(),
-                                agendamento.criadoEm())));
+        var entity =
+                new AgendamentoEntity(
+                        agendamento.id(),
+                        entityManager.getReference(UsuarioEntity.class, agendamento.clienteId()),
+                        entityManager.getReference(
+                                PerfilPrestadorEntity.class, agendamento.prestadorId()),
+                        entityManager.getReference(VeiculoEntity.class, agendamento.veiculoId()),
+                        entityManager.getReference(
+                                HorarioAtendimentoEntity.class, agendamento.horarioId()),
+                        entityManager.getReference(
+                                EspecialidadeEntity.class, agendamento.especialidadeId()),
+                        agendamento.data(),
+                        agendamento.horaInicio(),
+                        agendamento.status(),
+                        agendamento.criadoEm());
+        entity.definirServicos(
+                agendamento.especialidadeIds().stream()
+                        .map(id -> entityManager.getReference(EspecialidadeEntity.class, id))
+                        .collect(Collectors.toCollection(LinkedHashSet::new)),
+                agendamento.descricaoProblema());
+        return toDomain(repository.saveAndFlush(entity));
     }
 
     @Override
@@ -109,7 +115,19 @@ public class AgendamentoPersistenceAdapter implements AgendamentoRepository {
                 agendamento.getConcluidoEm(),
                 agendamento.getConcluidoPor(),
                 agendamento.getRemarcadoEm(),
-                agendamento.getRemarcadoPor());
+                agendamento.getRemarcadoPor(),
+                Stream.concat(
+                                Stream.of(agendamento.getEspecialidade().getId()),
+                                agendamento.getEspecialidades().stream()
+                                        .map(EspecialidadeEntity::getId)
+                                        .filter(id ->
+                                                !id.equals(agendamento.getEspecialidade().getId()))
+                                        .sorted())
+                        .toList(),
+                agendamento.getDescricaoProblema(),
+                agendamento.getCliente().getNome() + " " + agendamento.getCliente().getSobrenome(),
+                agendamento.getVeiculo().getTipoVeiculo().getNome(),
+                agendamento.getVeiculo().getModelo());
     }
 
     @Override

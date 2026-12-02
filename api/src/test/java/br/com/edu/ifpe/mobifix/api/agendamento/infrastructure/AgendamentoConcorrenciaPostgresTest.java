@@ -12,6 +12,9 @@ import br.com.edu.ifpe.mobifix.api.agendamento.application.Agendamentos;
 import br.com.edu.ifpe.mobifix.api.agendamento.application.CriarAgendamentoCommand;
 import br.com.edu.ifpe.mobifix.api.agendamento.application.exception.ConflitoAgendamentoException;
 import br.com.edu.ifpe.mobifix.api.agendamento.infrastructure.persistence.repository.AgendamentoJpaRepository;
+import br.com.edu.ifpe.mobifix.api.avaliacao.application.AvaliacaoException;
+import br.com.edu.ifpe.mobifix.api.avaliacao.application.AvaliarCommand;
+import br.com.edu.ifpe.mobifix.api.avaliacao.infrastructure.transaction.AvaliacoesTransacionais;
 import br.com.edu.ifpe.mobifix.api.catalogo.domain.port.EspecialidadeRepository;
 import br.com.edu.ifpe.mobifix.api.catalogo.domain.port.TipoVeiculoRepository;
 import br.com.edu.ifpe.mobifix.api.prestador.domain.model.Endereco;
@@ -51,16 +54,38 @@ import java.util.function.Supplier;
 @SpringBootTest
 class AgendamentoConcorrenciaPostgresTest {
 
-    @Autowired Agendamentos agendamentos;
-    @Autowired AgendamentoJpaRepository reservas;
-    @Autowired GerenciarAgenda agenda;
-    @Autowired UsuarioRepository usuarios;
-    @Autowired VeiculoRepository veiculos;
-    @Autowired PerfilPrestadorRepository perfis;
-    @Autowired HorarioAtendimentoRepository horarios;
-    @Autowired TipoVeiculoRepository tipos;
-    @Autowired EspecialidadeRepository especialidades;
-    @Autowired JdbcTemplate jdbc;
+    @Autowired
+    Agendamentos agendamentos;
+
+    @Autowired
+    AgendamentoJpaRepository reservas;
+
+    @Autowired
+    GerenciarAgenda agenda;
+
+    @Autowired
+    UsuarioRepository usuarios;
+
+    @Autowired
+    VeiculoRepository veiculos;
+
+    @Autowired
+    PerfilPrestadorRepository perfis;
+
+    @Autowired
+    HorarioAtendimentoRepository horarios;
+
+    @Autowired
+    TipoVeiculoRepository tipos;
+
+    @Autowired
+    EspecialidadeRepository especialidades;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    private AvaliacoesTransacionais avaliacoes;
 
     private final List<UUID> contasCriadas = new ArrayList<>();
 
@@ -293,8 +318,18 @@ class AgendamentoConcorrenciaPostgresTest {
 
     @AfterEach
     void limparSomenteDadosDesteTeste() {
-        for (UUID id : contasCriadas)
+        for (UUID id : contasCriadas) {
+            jdbc.update(
+                    "delete from avaliacao_servico where avaliacao_id in (select id from avaliacao"
+                            + " where cliente_id = ?)",
+                    id);
+            jdbc.update("delete from avaliacao where cliente_id = ?", id);
+            jdbc.update(
+                    "delete from agendamento_especialidade where agendamento_id in (select id from"
+                            + " agendamento where cliente_id = ?)",
+                    id);
             jdbc.update("delete from agendamento where cliente_id = ?", id);
+        }
         for (UUID id : contasCriadas) jdbc.update("delete from veiculo where cliente_id = ?", id);
         for (UUID id : perfisCriados) {
             jdbc.update("delete from horario_atendimento where prestador_id = ?", id);
@@ -436,5 +471,40 @@ class AgendamentoConcorrenciaPostgresTest {
         assertEquals(profissional.id(), atual.canceladoPor());
         assertEquals(0, reservas.countByHorario_Id(origem.id()));
         assertEquals(0, reservas.countByHorario_Id(destino.id()));
+    }
+
+    @Test
+    void duasAvaliacoesSimultaneasDoMesmoAtendimentoCriamSomenteUma() throws Exception {
+        var profissional = prestador();
+        var cliente = conta(TipoUsuario.CLIENTE);
+        var reserva =
+                agendamentos.criar(
+                        cliente.firebaseId(), command(carro(cliente), horario(profissional, 3)));
+        jdbc.update("update agendamento set status = 'CONCLUIDO' where id = ?", reserva.id());
+        Supplier<String> avaliar =
+                () -> {
+                    try {
+                        avaliacoes.criar(
+                                cliente.firebaseId(),
+                                reserva.id(),
+                                new AvaliarCommand(
+                                        5,
+                                        null,
+                                        List.of(new AvaliarCommand.NotaServico(especialidade, 4))));
+                        return "criada";
+                    } catch (AvaliacaoException exception) {
+                        assertEquals(AvaliacaoException.Motivo.CONFLITO, exception.motivo());
+                        return "conflito";
+                    }
+                };
+        var resultados = simultaneos(List.of(avaliar, avaliar));
+        assertEquals(1, Collections.frequency(resultados, "criada"));
+        assertEquals(1, Collections.frequency(resultados, "conflito"));
+        assertEquals(
+                1,
+                jdbc.queryForObject(
+                        "select count(*) from avaliacao where agendamento_id = ?",
+                        Integer.class,
+                        reserva.id()));
     }
 }

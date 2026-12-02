@@ -78,6 +78,11 @@ export interface ApiAppointment {
   veiculoId: string;
   horarioId: string;
   especialidadeId: number;
+  especialidadeIds?: number[];
+  descricaoProblema?: string;
+  clienteNome?: string;
+  veiculoTipo?: string;
+  veiculoModelo?: string;
   data: string; // yyyy-MM-dd
   horaInicio: string; // HH:mm[:ss]
   status: ApiAppointmentStatus;
@@ -112,7 +117,6 @@ export interface ClientAppointment {
   slotId: string;
   date: string; // yyyy-MM-dd
   time: string; // HH:mm
-  /** A API não possui descrição do problema: fica sempre vazia. */
   description: string;
   status: AppointmentStatus;
   createdAt: Date | null;
@@ -127,10 +131,29 @@ export interface ProviderReview {
   clientName: string;
   rating: number;
   comment: string;
+  services: { specialtyId: number; name: string; rating: number }[];
+  serviceDate: string;
   createdAt: Date | null;
 }
 
 export interface RatingSummary {
-  average: number;
+  average: number | null;
   count: number;
+}
+
+export interface ReviewSummary {
+  mediaGeral: number | null;
+  quantidade: number;
+  somaNotas: number;
+  distribuicao: Record<string, number>;
+  quantidadeSemTipoVeiculo: number;
+  servicos: { especialidadeId: number; nome: string; media: number; quantidade: number; somaNotas: number }[];
+  atualizadoEm: string | null;
+}
+
+export interface ReviewPage {
+  content: ProviderReview[];
+  totalElements: number;
+  number: number;
+  size: number;
 }

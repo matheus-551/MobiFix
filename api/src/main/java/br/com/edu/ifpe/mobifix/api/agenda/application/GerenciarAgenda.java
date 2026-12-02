@@ -62,14 +62,17 @@ public class GerenciarAgenda {
                         .orElseThrow(HorarioNaoEncontradoException::new);
         validarFuturo(atual);
 
-        return horarios.atualizar(
+        HorarioAtendimento atualizado =
                 new HorarioAtendimento(
                         atual.id(),
                         atual.prestadorId(),
-                        atual.data(),
-                        atual.horaInicio(),
+                        command.data() == null ? atual.data() : command.data(),
+                        command.horaInicio() == null ? atual.horaInicio() : command.horaInicio(),
                         command.capacidadeTotal(),
-                        command.bloqueado()));
+                        command.bloqueado());
+        validarFuturo(atualizado);
+
+        return horarios.atualizar(atualizado);
     }
 
     public List<HorarioAtendimento> listarMeus(String firebaseId, LocalDate inicio, LocalDate fim) {

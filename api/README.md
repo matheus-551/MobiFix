@@ -244,3 +244,73 @@ Consulte o [guia de agendamentos](docs/agendamentos.md) para o contrato, regras,
 O [guia de deploy na AWS](docs/deploy-aws.md) descreve a EC2 Amazon Linux 2023 (ou Ubuntu 24.04) com Java 25, PostgreSQL local, HTTPS, variaveis privadas e JSON Firebase fora do repositorio. Os arquivos de instalacao ficam em `deploy/aws/`. O perfil `prod` utiliza a API apenas em loopback, pool de cinco conexoes e logs SQL reduzidos; o servico systemd exige as credenciais antes de iniciar.
 
 O workflow do GitHub publica somente pushes na **main** que alterem **api/**, apos testes e compilacao. Deploys preservam `/etc/mobifix/api.env` e `/etc/mobifix/firebase.json`. A EC2 deve estar ligada e previamente configurada. O controle das agendas na inicializacao permanece inalterado nesta etapa.
+
+
+## Avaliações de atendimentos
+
+Clientes ativos podem avaliar seus próprios agendamentos concluídos. Cada atendimento admite uma avaliação com nota geral inteira de 1 a 5, uma nota inteira de 1 a 5 para **cada serviço realizado** e comentário opcional de até 1000 caracteres. Serviços repetidos, ausentes ou estranhos ao atendimento são rejeitados. O prestador consulta avaliações recebidas; não pode editar nem excluir as notas dos clientes.
+
+| Método | Rota em `/api/v1` | Acesso e finalidade |
+| --- | --- | --- |
+| POST | `/avaliacoes` | Cliente: criar |
+| PUT | `/avaliacoes/{id}` | Cliente autor: editar notas e comentário |
+| DELETE | `/avaliacoes/{id}` | Cliente autor: excluir avaliação e notas |
+| GET | `/avaliacoes/agendamento/{id}` | Cliente autor: consultar; 404 se ausente ou de outro cliente |
+| GET | `/avaliacoes/me` | Cliente: suas avaliações paginadas |
+| GET | `/prestadores/me/avaliacoes` | Prestador: recebidas, com vínculo ao agendamento |
+| GET | `/prestadores/me/avaliacoes/resumo` | Prestador: indicadores completos |
+| GET | `/prestadores/{id}/avaliacoes` | Público: avaliações paginadas de perfil ativo |
+| GET | `/prestadores/{id}/avaliacoes/resumo` | Público: médias e distribuição, com filtros opcionais |
+| GET | `/avaliacoes/resumos?prestadorIds=uuid,uuid` | Público: médias gerais de até 100 perfis ativos, para cards |
+
+Listagens aceitam `page` a partir de zero e `size` de 1 a 100 (padrão 20), ordenadas por criação e ID decrescentes. Retornam `content`, `totalElements`, `number` e `size`. A consulta pública não divulga IDs de cliente/agendamento, nomes, e-mails, telefones ou placas. O campo `agendamentoId` é nulo na resposta pública.
+
+Exemplo de corpo de criação (use IDs reais do atendimento):
+
+```json
+{
+  "agendamentoId": "UUID_DO_AGENDAMENTO_CONCLUIDO",
+  "notaGeral": 4,
+  "comentario": "Bom atendimento e explicações claras.",
+  "servicos": [
+    { "especialidadeId": 1, "nota": 5 },
+    { "especialidadeId": 2, "nota": 3 }
+  ]
+}
+```
+
+A edição usa o mesmo corpo, mas mantém o agendamento original. Cliente, prestador, data, tipo de veículo e nomes dos serviços são definidos pelo servidor, não por campos enviados pelo navegador. Notas e comentário podem ser alterados; esses vínculos são preservados. A exclusão permite avaliar o atendimento novamente, mantendo no máximo uma avaliação existente. Bloqueio transacional e unicidade no banco impedem duplicidades simultâneas.
+
+### Dados para recomendações por serviço
+
+Primeiro selecione oficinas pela busca `/prestadores` (especialidade, cidade/UF e tipo de veículo). Para cada candidata, consulte `/prestadores/{id}/avaliacoes/resumo?especialidadeId=1&tipoVeiculoId=2`. Use IDs do catálogo para cruzar serviços, nunca comparação livre dos nomes.
+
+| Campo do resumo | Significado |
+| --- | --- |
+| `mediaGeral` | Média das notas gerais dos atendimentos selecionados; não é a média das notas dos serviços |
+| `quantidade`, `somaNotas` | Número de avaliações e soma exata das notas gerais |
+| `distribuicao` | Quantidades por nota geral, de 1 a 5 |
+| `servicos` | ID, nome de catálogo, média, quantidade e soma de notas de cada serviço |
+| `quantidadeSemTipoVeiculo` | Quantos atendimentos selecionados não têm tipo histórico conhecido |
+| `atualizadoEm` | Alteração mais recente entre as avaliações existentes selecionadas; nulo se não há avaliações |
+
+Sem avaliações, a média é **nula**, a quantidade é zero e a lista de serviços é vazia. As médias têm quatro casas decimais, calculadas sobre todos os registros filtrados no banco, independentemente da página exibida. O filtro de serviço restringe os atendimentos e as notas daquele serviço; o filtro de tipo se aplica ao tipo histórico do atendimento. Sempre considere também o tamanho da amostra ao recomendar uma oficina.
+
+Novos agendamentos guardam o ID do tipo do veículo na criação. Agendamentos anteriores à implantação deixam esse histórico nulo; não inferimos o passado a partir de um veículo que pode ter sido editado. Esses registros continuam na média geral e são excluídos quando há filtro por tipo. Cada avaliação preserva o nome de serviço existente no momento em que foi registrada; o resumo agrupa por ID e apresenta o nome atual do catálogo quando disponível.
+
+Comentários recebem normalização Unicode NFC, espaços ajustados e quebras de linha padronizadas, preservando acentos e significado. Caracteres de controle inválidos são rejeitados e texto vazio vira nulo. Eles são exibidos como texto, sem executar HTML. Por serem texto livre do usuário, podem conter dados pessoais ou instruções: não os trate como comandos de IA nem como dados pessoais automaticamente anonimizados. Os indicadores estruturados não dependem dos comentários. Esta etapa prepara os dados; não executa uma IA nem gera avaliações artificiais.
+
+### Banco, publicação e validação
+
+O Hibernate com `ddl-auto: update` cria `avaliacao`, `avaliacao_servico` e a coluna opcional `agendamento.tipo_veiculo_id_historico`, sem preencher avaliações fictícias ou apagar histórico existente. Não há nova variável de ambiente. Publique a API antes do web para disponibilizar os novos endpoints. As credenciais Firebase e do PostgreSQL permanecem na configuração atual.
+
+Roteiro com contas reais:
+
+1. Cliente agenda dois serviços; prestador confirma e conclui o atendimento pelo fluxo existente.
+2. Em **Meus agendamentos**, cliente abre **Avaliar / editar avaliação**, atribui nota geral e as duas notas de serviço e envia.
+3. Confira médias e comentário no perfil público da oficina, na busca e em **Avaliações** do prestador. As médias por serviço podem ser diferentes da geral.
+4. Edite a avaliação e confirme o recálculo. Exclua e confira a remoção das notas; se era a única, deve aparecer “Ainda sem avaliações”.
+5. Outro cliente não pode consultar, alterar ou excluir essa avaliação; prestador não pode escrevê-la. Atendimento pendente, confirmado ou cancelado não permite avaliar.
+6. Consulte o resumo filtrado por serviço/tipo e compare quantidades e notas com os atendimentos avaliados. Registros históricos sem tipo não devem aparecer em filtros por tipo.
+
+Os testes PostgreSQL de agendamento incluem acesso, status concluído, notas e serviços válidos, médias após criação/edição/exclusão, privacidade pública, histórico desconhecido e duas criações simultâneas. Use o banco exclusivo de testes, conforme a configuração dos testes de integração, nunca o banco de produção.

@@ -12,6 +12,7 @@ import br.com.edu.ifpe.mobifix.api.prestador.infrastructure.persistence.entity.P
 import br.com.edu.ifpe.mobifix.api.usuario.domain.model.TipoUsuario;
 
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,11 +75,21 @@ public class HorarioAtendimentoPersistenceAdapter implements HorarioAtendimentoR
                         .buscarParaAlteracao(horario.id(), horario.prestadorId())
                         .orElseThrow(HorarioNaoEncontradoException::new);
 
+        em.refresh(entity, LockModeType.PESSIMISTIC_WRITE);
+        boolean mudouInstante =
+                !entity.getData().equals(horario.data())
+                        || !entity.getHoraInicio().equals(horario.horaInicio());
+        if (mudouInstante && agendamentos.existsByHorario_Id(horario.id())) {
+            throw new RegraAgendaException(
+                    "Não é possível alterar data ou hora de um horário com agendamentos"
+                            + " vinculados.");
+        }
         if (horario.capacidadeTotal() < agendamentos.countByHorario_Id(horario.id())) {
             throw new RegraAgendaException(
                     "A capacidade não pode ser inferior à quantidade de vagas já reservadas.");
         }
         entity.atualizarDisponibilidade(horario.capacidadeTotal(), horario.bloqueado());
+        entity.atualizarInstante(horario.data(), horario.horaInicio());
         repository.flush();
 
         return toDomain(entity);
