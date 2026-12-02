@@ -87,6 +87,9 @@ public class AgendamentoEntity {
     @Column(name = "descricao_problema", length = 2000)
     private String descricaoProblema;
 
+    @Column(name = "tipo_veiculo_id_historico", updatable = false)
+    private Long tipoVeiculoIdHistorico;
+
     public void definirServicos(Set<EspecialidadeEntity> especialidades, String descricaoProblema) {
         this.especialidades = new LinkedHashSet<>(especialidades);
         this.descricaoProblema = descricaoProblema;
@@ -144,6 +147,7 @@ public class AgendamentoEntity {
         this.cliente = cliente;
         this.prestador = prestador;
         this.veiculo = veiculo;
+        this.tipoVeiculoIdHistorico = veiculo.getTipoVeiculo().getId();
         this.horario = horario;
         this.especialidade = especialidade;
         this.data = data;
