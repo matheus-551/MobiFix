@@ -87,3 +87,25 @@ test("informa indisponibilidade sem expor detalhes internos", async () => {
   assert.equal(response.status, 502);
   assert.deepEqual(await response.json(), { detail: "Não foi possível conectar à API." });
 });
+
+test("preserva upload multipart e conteúdo binário de imagem", async () => {
+  const bytes = new Uint8Array([137, 80, 78, 71]);
+  const form = new FormData();
+  form.append("arquivo", new Blob([bytes], { type: "image/png" }), "perfil.png");
+  globalThis.fetch = async (_input, options) => {
+    const headers = new Headers(options?.headers);
+    assert.match(headers.get("content-type") ?? "", /^multipart\/form-data; boundary=/);
+    const body = new TextDecoder().decode(options?.body as ArrayBuffer);
+    assert.match(body, /name="arquivo"; filename="perfil.png"/);
+    return new Response(bytes, { headers: { "Content-Type": "image/png" } });
+  };
+  const response = await proxyApiRequest(
+    new Request("https://web.example.com/api/v1/usuarios/me/foto", {
+      method: "PUT",
+      body: form,
+    }),
+    ["usuarios", "me", "foto"],
+  );
+  assert.equal(response.headers.get("content-type"), "image/png");
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), bytes);
+});

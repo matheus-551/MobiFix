@@ -293,8 +293,13 @@ class AgendamentoConcorrenciaPostgresTest {
 
     @AfterEach
     void limparSomenteDadosDesteTeste() {
-        for (UUID id : contasCriadas)
+        for (UUID id : contasCriadas) {
+            jdbc.update(
+                    "delete from agendamento_especialidade where agendamento_id in (select id from"
+                            + " agendamento where cliente_id = ?)",
+                    id);
             jdbc.update("delete from agendamento where cliente_id = ?", id);
+        }
         for (UUID id : contasCriadas) jdbc.update("delete from veiculo where cliente_id = ?", id);
         for (UUID id : perfisCriados) {
             jdbc.update("delete from horario_atendimento where prestador_id = ?", id);

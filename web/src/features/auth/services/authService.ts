@@ -19,9 +19,11 @@ import { withTimeout } from "@/shared/utils/timeout";
 import { routes } from "@/routes";
 import { checkResend, describeBlock, markSent } from "../utils/resendPolicy";
 import { isContinueUrlError } from "../utils/continueUrlError";
+import { saveMyAddress, hasAddress, type AddressValues } from "@/shared/services/addressService";
 import { syncApiUserAfterSignup } from "./apiAccountService";
 
 export interface ClientRegistrationInput {
+  address?: AddressValues;
   firstName: string;
   lastName: string;
   email: string;
@@ -164,6 +166,7 @@ export async function registerClient(input: ClientRegistrationInput): Promise<Re
     telefone: input.phone,
     uf: input.state,
   });
+  if (input.address && hasAddress(input.address)) await saveMyAddress(input.address);
   return startVerification(user);
 }
 
