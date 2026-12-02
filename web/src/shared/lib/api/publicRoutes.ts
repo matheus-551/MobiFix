@@ -6,6 +6,8 @@
 const PUBLIC_GET_PATHS: readonly RegExp[] = [
   /^\/tipos-veiculo$/,
   /^\/especialidades$/,
+  /^\/avaliacoes\/resumos$/,
+  /^\/prestadores\/(?!me(?:\/|$))[^/]+\/avaliacoes(?:\/resumo)?$/,
   /^\/prestadores$/,
   /^\/prestadores\/(?!me(?:\/|$))[^/]+$/,
   /^\/prestadores\/(?!me(?:\/|$))[^/]+\/(?:horarios|foto)$/,

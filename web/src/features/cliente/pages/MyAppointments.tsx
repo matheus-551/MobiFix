@@ -84,10 +84,18 @@ export default function MyAppointments() {
     const link =
       "text-xs font-semibold hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400";
     return (
-      <div className="flex items-center justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <button type="button" onClick={() => setOpenId(item.id)} className={`${link} text-orange-500`}>
           Ver detalhes
         </button>
+        {item.status === "completed" && (
+          <Link
+            href={`${routes.clientReview}?agendamento=${encodeURIComponent(item.id)}`}
+            className={`${link} rounded bg-orange-500 px-3 py-2 text-white`}
+          >
+            Avaliar / editar avaliação
+          </Link>
+        )}
         {canReschedule(item) && (
           <button
             type="button"

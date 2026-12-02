@@ -15,6 +15,9 @@ import br.com.edu.ifpe.mobifix.api.agendamento.application.Agendamentos;
 import br.com.edu.ifpe.mobifix.api.agendamento.application.CriarAgendamentoCommand;
 import br.com.edu.ifpe.mobifix.api.agendamento.infrastructure.persistence.initializer.AgendamentoSchemaInitializer;
 import br.com.edu.ifpe.mobifix.api.agendamento.infrastructure.persistence.repository.AgendamentoJpaRepository;
+import br.com.edu.ifpe.mobifix.api.avaliacao.application.AvaliacaoException;
+import br.com.edu.ifpe.mobifix.api.avaliacao.application.AvaliarCommand;
+import br.com.edu.ifpe.mobifix.api.avaliacao.infrastructure.transaction.AvaliacoesTransacionais;
 import br.com.edu.ifpe.mobifix.api.catalogo.domain.port.EspecialidadeRepository;
 import br.com.edu.ifpe.mobifix.api.catalogo.domain.port.TipoVeiculoRepository;
 import br.com.edu.ifpe.mobifix.api.prestador.domain.model.Endereco;
@@ -41,9 +44,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -52,23 +57,49 @@ import java.util.UUID;
 @Transactional
 class AgendamentoPostgresTest {
 
-    @Autowired Agendamentos agendamentos;
-    @Autowired AgendamentoJpaRepository reservas;
-    @Autowired GerenciarAgenda agenda;
-    @Autowired UsuarioRepository usuarios;
-    @Autowired VeiculoRepository veiculos;
-    @Autowired PerfilPrestadorRepository perfis;
-    @Autowired HorarioAtendimentoRepository horarios;
-    @Autowired TipoVeiculoRepository tipos;
-    @Autowired EspecialidadeRepository especialidades;
-    @Autowired WebApplicationContext context;
-    @MockitoBean VerificadorTokenFirebase verificador;
+    @Autowired
+    Agendamentos agendamentos;
 
-    @Autowired private EntityManager entityManager;
+    @Autowired
+    AgendamentoJpaRepository reservas;
 
-    @Autowired private JdbcTemplate jdbc;
+    @Autowired
+    GerenciarAgenda agenda;
 
-    @Autowired private AgendamentoSchemaInitializer indice;
+    @Autowired
+    UsuarioRepository usuarios;
+
+    @Autowired
+    VeiculoRepository veiculos;
+
+    @Autowired
+    PerfilPrestadorRepository perfis;
+
+    @Autowired
+    HorarioAtendimentoRepository horarios;
+
+    @Autowired
+    TipoVeiculoRepository tipos;
+
+    @Autowired
+    EspecialidadeRepository especialidades;
+
+    @Autowired
+    WebApplicationContext context;
+    @MockitoBean
+    VerificadorTokenFirebase verificador;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private AgendamentoSchemaInitializer indice;
+
+    @Autowired
+    private AvaliacoesTransacionais avaliacoes;
 
     private MockMvc mvc;
 
@@ -823,7 +854,224 @@ class AgendamentoPostgresTest {
         jdbc.update("delete from agendamento_especialidade where agendamento_id = ?", reserva.id());
         entityManager.clear();
         var legado = agendamentos.consultar(cliente.firebaseId(), reserva.id());
-        assertEquals(java.util.List.of(especialidade), legado.especialidadeIds());
+        assertEquals(List.of(especialidade), legado.especialidadeIds());
         assertEquals("", legado.descricaoProblema());
+    }
+
+    private UUID atendimentoParaAvaliar(boolean concluido) {
+        var reserva = agendamentos.criar(cliente.firebaseId(), command(veiculo));
+        if (concluido) {
+            jdbc.update(
+                    "update agendamento set status = 'CONCLUIDO', concluido_em = now() where id ="
+                            + " ?",
+                    reserva.id());
+            entityManager.clear();
+        }
+        return reserva.id();
+    }
+
+    private AvaliarCommand notas(int geral, int servico, String comentario) {
+        return new AvaliarCommand(
+                geral, comentario, List.of(new AvaliarCommand.NotaServico(especialidade, servico)));
+    }
+
+    @Test
+    void avaliacoesPreservamNotasPorServicoERecalculamResumoAposEditarEExcluir() {
+        var id = atendimentoParaAvaliar(true);
+        var segunda =
+                especialidades.listarTodos().stream()
+                        .filter(item -> !item.id().equals(especialidade))
+                        .findFirst()
+                        .orElseThrow();
+        jdbc.update(
+                "insert into agendamento_especialidade (agendamento_id, especialidade_id) values"
+                        + " (?, ?)",
+                id,
+                segunda.id());
+        entityManager.clear();
+        var command =
+                new AvaliarCommand(
+                        4,
+                        "  Serviço   ótimo!\r\n  Atenção à revisão.  ",
+                        List.of(
+                                new AvaliarCommand.NotaServico(especialidade, 5),
+                                new AvaliarCommand.NotaServico(segunda.id(), 2)));
+        var criada = avaliacoes.criar(cliente.firebaseId(), id, command);
+        assertEquals("Serviço ótimo!\nAtenção à revisão.", criada.comentario());
+        assertEquals(tipo, criada.tipoVeiculoId());
+        var resumo = avaliacoes.resumir(perfil.id(), null, null);
+        assertEquals(new BigDecimal("4.0000"), resumo.mediaGeral());
+        assertEquals(1, resumo.quantidade());
+        assertEquals(4, resumo.somaNotas());
+        assertEquals(1L, resumo.distribuicao().get(4));
+        assertEquals(
+                new BigDecimal("2.0000"),
+                resumo.servicos().stream()
+                        .filter(item -> item.especialidadeId().equals(segunda.id()))
+                        .findFirst()
+                        .orElseThrow()
+                        .media());
+        assertEquals(1, avaliacoes.resumir(perfil.id(), segunda.id(), tipo).quantidade());
+        assertEquals(0, avaliacoes.resumir(perfil.id(), segunda.id(), Long.MAX_VALUE).quantidade());
+        var outroAtendimento = agendamentos.criar(cliente.firebaseId(), command(carro(cliente)));
+        jdbc.update(
+                "update agendamento set status = 'CONCLUIDO' where id = ?", outroAtendimento.id());
+        entityManager.clear();
+        var outraAvaliacao =
+                avaliacoes.criar(cliente.firebaseId(), outroAtendimento.id(), notas(2, 1, null));
+        assertEquals(
+                new BigDecimal("3.0000"), avaliacoes.resumir(perfil.id(), null, null).mediaGeral());
+        assertEquals(2, avaliacoes.resumir(perfil.id(), null, null).quantidade());
+        assertEquals(1, avaliacoes.listarPrestador(perfil.id(), 1, 1).content().size());
+        assertEquals(1, avaliacoes.resumir(perfil.id(), segunda.id(), null).quantidade());
+        var editada =
+                avaliacoes.editar(
+                        cliente.firebaseId(),
+                        criada.id(),
+                        new AvaliarCommand(3, " Atualizado ", command.servicos()));
+        assertEquals(criada.criadoEm(), editada.criadoEm());
+        assertEquals(
+                new BigDecimal("2.5000"), avaliacoes.resumir(perfil.id(), null, null).mediaGeral());
+        avaliacoes.excluir(cliente.firebaseId(), criada.id());
+        assertEquals(
+                new BigDecimal("2.0000"), avaliacoes.resumir(perfil.id(), null, null).mediaGeral());
+        avaliacoes.excluir(cliente.firebaseId(), outraAvaliacao.id());
+        assertNull(avaliacoes.resumir(perfil.id(), null, null).mediaGeral());
+        assertEquals(
+                0,
+                jdbc.queryForObject(
+                        "select count(*) from avaliacao_servico where avaliacao_id = ?",
+                        Integer.class,
+                        criada.id()));
+    }
+
+    @Test
+    void avaliacaoExigeClienteDonoAtendimentoConcluidoENotasValidas() {
+        var id = atendimentoParaAvaliar(false);
+        var regra =
+                assertThrows(
+                        AvaliacaoException.class,
+                        () -> avaliacoes.criar(cliente.firebaseId(), id, notas(5, 5, null)));
+        assertEquals(AvaliacaoException.Motivo.REGRA, regra.motivo());
+        assertThrows(
+                AvaliacaoException.class,
+                () -> avaliacoes.criar(outro.firebaseId(), id, notas(5, 5, null)));
+        assertThrows(
+                AvaliacaoException.class,
+                () -> avaliacoes.criar(profissional.firebaseId(), id, notas(5, 5, null)));
+        jdbc.update("update agendamento set status = 'CONCLUIDO' where id = ?", id);
+        entityManager.clear();
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> avaliacoes.criar(cliente.firebaseId(), id, notas(6, 5, null)));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        avaliacoes.criar(
+                                cliente.firebaseId(), id, new AvaliarCommand(5, null, List.of())));
+        assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                        avaliacoes.criar(
+                                cliente.firebaseId(),
+                                id,
+                                new AvaliarCommand(
+                                        5,
+                                        null,
+                                        List.of(
+                                                new AvaliarCommand.NotaServico(
+                                                        Long.MAX_VALUE, 5)))));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> avaliacoes.criar(cliente.firebaseId(), id, notas(5, 5, "x".repeat(1001))));
+        var criada = avaliacoes.criar(cliente.firebaseId(), id, notas(5, 4, null));
+        assertThrows(
+                AvaliacaoException.class,
+                () -> avaliacoes.editar(outro.firebaseId(), criada.id(), notas(1, 1, null)));
+        assertThrows(
+                AvaliacaoException.class,
+                () -> avaliacoes.excluir(outro.firebaseId(), criada.id()));
+        assertThrows(
+                AvaliacaoException.class,
+                () -> avaliacoes.criar(cliente.firebaseId(), id, notas(1, 1, null)));
+    }
+
+    @Test
+    void consultaPublicaNaoExpoeIdentificadoresPrivadosEHistoricoAntigoNaoInventaTipo()
+            throws Exception {
+        var id = atendimentoParaAvaliar(true);
+        jdbc.update("update agendamento set tipo_veiculo_id_historico = null where id = ?", id);
+        entityManager.clear();
+        var criada = avaliacoes.criar(cliente.firebaseId(), id, notas(4, 2, null));
+        assertNull(criada.tipoVeiculoId());
+        assertEquals(1, avaliacoes.resumir(perfil.id(), null, null).quantidadeSemTipoVeiculo());
+        assertEquals(0, avaliacoes.resumir(perfil.id(), null, tipo).quantidade());
+        mvc.perform(get("/api/v1/prestadores/{id}/avaliacoes", perfil.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].agendamentoId").doesNotExist())
+                .andExpect(jsonPath("$.content[0].clienteId").doesNotExist())
+                .andExpect(jsonPath("$.content[0].email").doesNotExist());
+        mvc.perform(get("/api/v1/prestadores/{id}/avaliacoes/resumo", perfil.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mediaGeral").value(4));
+        mvc.perform(get("/api/v1/avaliacoes/resumos").param("prestadorIds", perfil.id().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$['" + perfil.id() + "'].quantidade").value(1));
+        mvc.perform(get("/api/v1/prestadores/me/avaliacoes")).andExpect(status().isUnauthorized());
+        mvc.perform(
+                        get("/api/v1/avaliacoes/agendamento/{id}", id)
+                                .header("Authorization", "Bearer outro"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void endpointsDeAvaliacaoValidamNotasFracionadasEPermissoesDeEscrita() throws Exception {
+        var id = atendimentoParaAvaliar(true);
+        var body =
+                """
+                {"agendamentoId":"%s","notaGeral":4,"comentario":"  Atendimento   ótimo  ",
+                 "servicos":[{"especialidadeId":%d,"nota":5}]}
+                """
+                        .formatted(id, especialidade);
+        mvc.perform(
+                        post("/api/v1/avaliacoes")
+                                .header("Authorization", "Bearer cliente")
+                                .contentType("application/json")
+                                .content(body.replace("\"notaGeral\":4", "\"notaGeral\":4.5")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(
+                        post("/api/v1/avaliacoes")
+                                .header("Authorization", "Bearer cliente")
+                                .contentType("application/json")
+                                .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.comentario").value("Atendimento ótimo"));
+        var avaliacao = avaliacoes.consultarAgendamento(cliente.firebaseId(), id);
+        mvc.perform(
+                        put("/api/v1/avaliacoes/{id}", avaliacao.id())
+                                .header("Authorization", "Bearer outro")
+                                .contentType("application/json")
+                                .content(body))
+                .andExpect(status().isNotFound());
+        mvc.perform(
+                        put("/api/v1/avaliacoes/{id}", avaliacao.id())
+                                .header("Authorization", "Bearer cliente")
+                                .contentType("application/json")
+                                .content(body.replace("\"notaGeral\":4", "\"notaGeral\":3")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notaGeral").value(3));
+        mvc.perform(
+                        get("/api/v1/prestadores/me/avaliacoes")
+                                .header("Authorization", "Bearer prestador"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].agendamentoId").value(id.toString()));
+        mvc.perform(
+                        delete("/api/v1/avaliacoes/{id}", avaliacao.id())
+                                .header("Authorization", "Bearer prestador"))
+                .andExpect(status().isForbidden());
+        mvc.perform(
+                        delete("/api/v1/avaliacoes/{id}", avaliacao.id())
+                                .header("Authorization", "Bearer cliente"))
+                .andExpect(status().isNoContent());
     }
 }

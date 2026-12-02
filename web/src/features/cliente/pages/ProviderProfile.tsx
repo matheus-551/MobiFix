@@ -9,6 +9,7 @@ import { routes } from "@/routes";
 import { useAsync } from "@/shared/hooks/useAsync";
 import { ApiError, getFriendlyError } from "@/shared/lib/api/http";
 import { ProviderCover } from "../components/ProviderCard";
+import { ReviewsPanel } from "../components/ReviewsPanel";
 import { StarRow } from "../components/StarRating";
 import {
   EmptyState,
@@ -18,7 +19,7 @@ import {
   LoadingBlock,
 } from "../components/StateViews";
 import { getProvider } from "../services/providerService";
-import { listProviderReviews, summarize } from "../services/reviewService";
+import { getReviewSummary } from "../services/reviewService";
 import type { PublicProvider } from "../types";
 import { VehicleTypeIcon } from "../utils/vehicleIcons";
 
@@ -37,8 +38,11 @@ function bookingHref(providerId: string, specialtyIds: number[]): string {
 
 function ProfileContent({ provider }: { provider: PublicProvider }) {
   const [tab, setTab] = useState<Tab>("servicos");
-  const reviews = useAsync(() => listProviderReviews(), `reviews:${provider.id}`);
-  const rating = reviews.data ? (summarize(reviews.data) ?? undefined) : undefined;
+  const reviews = useAsync(() => getReviewSummary(provider.id), `reviews:${provider.id}`);
+  const rating =
+    reviews.data?.mediaGeral != null
+      ? { average: reviews.data.mediaGeral, count: reviews.data.quantidade }
+      : undefined;
   const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${provider.nome}, ${provider.cidade}, ${provider.uf}`)}`;
 
   return (
@@ -67,7 +71,11 @@ function ProfileContent({ provider }: { provider: PublicProvider }) {
               </span>
             ) : (
               <span className="text-gray-400">
-                {reviews.loading ? "Carregando avaliações..." : "Avaliações indisponíveis nesta versão"}
+                {reviews.loading
+                  ? "Carregando avaliações..."
+                  : reviews.error
+                    ? "Não foi possível carregar as notas"
+                    : "Ainda sem avaliações"}
               </span>
             )}
             <span className="inline-flex items-center gap-1 text-gray-300">
@@ -140,7 +148,7 @@ function ProfileContent({ provider }: { provider: PublicProvider }) {
               aria-labelledby="tab-avaliacoes"
               className="rounded-xl bg-white p-5"
             >
-              <p className="text-sm text-gray-600">Avaliações ainda não estão disponíveis nesta versão.</p>
+              <ReviewsPanel key={provider.id} providerId={provider.id} />
             </div>
           )}
 

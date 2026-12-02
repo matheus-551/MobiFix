@@ -18,7 +18,17 @@ import { formatRelativeDate, isFuture } from "../utils/dates";
 
 const RECOMMENDED_COUNT = 3;
 
-function SummaryCard({ label, value, Icon, tone }: { label: string; value: string; Icon: LucideIcon; tone: string }) {
+function SummaryCard({
+  label,
+  value,
+  Icon,
+  tone,
+}: {
+  label: string;
+  value: string;
+  Icon: LucideIcon;
+  tone: string;
+}) {
   return (
     <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
       <div>
@@ -36,7 +46,10 @@ function UpcomingCard({ appointment }: { appointment: ClientAppointment }) {
   return (
     <article className="flex flex-col gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
       <div className="flex items-start gap-3">
-        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-500">
+        <span
+          aria-hidden
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-500"
+        >
           <Wrench className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -63,14 +76,22 @@ function UpcomingCard({ appointment }: { appointment: ClientAppointment }) {
 export default function ClientHome() {
   const { uid, email, profile } = useClient();
 
-  const appointments = useAsync(() => listClientAppointments(profile, email), `appointments:${uid}:${profile ? "p" : "n"}`, uid !== "" && profile !== null);
+  const appointments = useAsync(
+    () => listClientAppointments(profile, email),
+    `appointments:${uid}:${profile ? "p" : "n"}`,
+    uid !== "" && profile !== null,
+  );
   // O card de veículos depende da API; se ela estiver indisponível, os demais cards continuam funcionando.
-  const vehicles = useAsync(() => listMyVehicles(profile, email), `vehicles:${uid}:${profile ? "p" : "n"}`, profile !== null);
+  const vehicles = useAsync(
+    () => listMyVehicles(profile, email),
+    `vehicles:${uid}:${profile ? "p" : "n"}`,
+    profile !== null,
+  );
   const uf = profile?.state ?? "";
   const recommended = useAsync(
     async () => {
       const page = await searchProviders({ uf: uf || undefined }, 0, RECOMMENDED_COUNT);
-      const ratings = await getProviderRatings();
+      const ratings = await getProviderRatings(page.content.map((provider) => provider.id));
       return { page, ratings };
     },
     `recommended:${uf}`,
@@ -81,7 +102,10 @@ export default function ClientHome() {
   const count = (status: ClientAppointment["status"]) => list.filter((item) => item.status === status).length;
   const shown = (value: number) => (appointments.data ? String(value) : "—");
   const upcoming = list
-    .filter((item) => (item.status === "requested" || item.status === "confirmed") && isFuture(item.date, item.time))
+    .filter(
+      (item) =>
+        (item.status === "requested" || item.status === "confirmed") && isFuture(item.date, item.time),
+    )
     .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
     .slice(0, 4);
 
@@ -89,12 +113,29 @@ export default function ClientHome() {
     <div className="space-y-8">
       <h1 className="sr-only">Dashboard do cliente</h1>
 
-      {appointments.error !== null && <ErrorState message={getFriendlyError(appointments.error)} onRetry={appointments.reload} />}
+      {appointments.error !== null && (
+        <ErrorState message={getFriendlyError(appointments.error)} onRetry={appointments.reload} />
+      )}
 
       <section aria-label="Resumo" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard label="Agendamentos Pendentes" value={shown(count("requested"))} Icon={CalendarClock} tone="bg-orange-50 text-orange-500" />
-        <SummaryCard label="Confirmados" value={shown(count("confirmed"))} Icon={CalendarDays} tone="bg-blue-50 text-blue-500" />
-        <SummaryCard label="Concluídos" value={shown(count("completed"))} Icon={CalendarCheck} tone="bg-green-50 text-green-600" />
+        <SummaryCard
+          label="Agendamentos Pendentes"
+          value={shown(count("requested"))}
+          Icon={CalendarClock}
+          tone="bg-orange-50 text-orange-500"
+        />
+        <SummaryCard
+          label="Confirmados"
+          value={shown(count("confirmed"))}
+          Icon={CalendarDays}
+          tone="bg-blue-50 text-blue-500"
+        />
+        <SummaryCard
+          label="Concluídos"
+          value={shown(count("completed"))}
+          Icon={CalendarCheck}
+          tone="bg-green-50 text-green-600"
+        />
         <SummaryCard
           label="Meus Veículos"
           value={vehicles.data ? String(vehicles.data.length) : "—"}
@@ -103,7 +144,9 @@ export default function ClientHome() {
         />
       </section>
       {vehicles.error !== null && (
-        <p className="-mt-4 text-xs text-gray-500">Não foi possível consultar seus veículos: {getFriendlyError(vehicles.error)}</p>
+        <p className="-mt-4 text-xs text-gray-500">
+          Não foi possível consultar seus veículos: {getFriendlyError(vehicles.error)}
+        </p>
       )}
 
       <section aria-labelledby="proximos">
@@ -140,7 +183,10 @@ export default function ClientHome() {
           <h2 id="recomendados" className="text-base font-bold text-gray-900">
             Prestadores Recomendados
           </h2>
-          <Link href={`${routes.clientResults}${uf ? `?uf=${uf}` : ""}`} className="text-xs font-semibold text-orange-500 hover:underline">
+          <Link
+            href={`${routes.clientResults}${uf ? `?uf=${uf}` : ""}`}
+            className="text-xs font-semibold text-orange-500 hover:underline"
+          >
             Ver todos
           </Link>
         </div>

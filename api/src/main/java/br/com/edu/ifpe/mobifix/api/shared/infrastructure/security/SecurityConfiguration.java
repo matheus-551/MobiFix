@@ -57,7 +57,10 @@ public class SecurityConfiguration {
                                         "/api/v1/prestadores",
                                         "/api/v1/prestadores/{id}",
                                         "/api/v1/prestadores/{id}/horarios",
-                                        "/api/v1/prestadores/{id}/foto")
+                                        "/api/v1/prestadores/{id}/foto",
+                                        "/api/v1/prestadores/{id}/avaliacoes",
+                                        "/api/v1/prestadores/{id}/avaliacoes/resumo",
+                                        "/api/v1/avaliacoes/resumos")
                                 .permitAll()
                                 .anyRequest()
                                 .authenticated())
