@@ -7,6 +7,7 @@ import org.springframework.hateoas.server.core.Relation;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
 @Relation(value = "agendamento", collectionRelation = "agendamentos")
@@ -28,7 +29,12 @@ public record AgendamentoResponse(
         Instant concluidoEm,
         UUID concluidoPor,
         Instant remarcadoEm,
-        UUID remarcadoPor) {
+        UUID remarcadoPor,
+        List<Long> especialidadeIds,
+        String descricaoProblema,
+        String clienteNome,
+        String veiculoTipo,
+        String veiculoModelo) {
     public static AgendamentoResponse de(Agendamento agendamento) {
         return new AgendamentoResponse(
                 agendamento.id(),
@@ -48,6 +54,11 @@ public record AgendamentoResponse(
                 agendamento.concluidoEm(),
                 agendamento.concluidoPor(),
                 agendamento.remarcadoEm(),
-                agendamento.remarcadoPor());
+                agendamento.remarcadoPor(),
+                agendamento.especialidadeIds(),
+                agendamento.descricaoProblema(),
+                agendamento.clienteNome(),
+                agendamento.veiculoTipo(),
+                agendamento.veiculoModelo());
     }
 }

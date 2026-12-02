@@ -1,9 +1,22 @@
 "use client";
 
+import { ProfileAvatar } from "@/shared/components/ProfileAvatar";
+
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, CalendarDays, Car, LayoutDashboard, LogOut, Menu, Search, Settings, Wrench, X } from "lucide-react";
+import {
+  Bell,
+  CalendarDays,
+  Car,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Search,
+  Settings,
+  Wrench,
+  X,
+} from "lucide-react";
 import { routes } from "@/routes";
 import { signOutUser } from "@/features/auth/services/authService";
 import { Alert } from "@/shared/components/Alert";
@@ -12,7 +25,12 @@ import { useClient } from "../context/ClientContext";
 import { useNotifications } from "../context/NotificationsContext";
 
 const NAV_ITEMS = [
-  { href: routes.clientHome, label: "Dashboard", Icon: LayoutDashboard, match: (path: string) => path === routes.clientHome },
+  {
+    href: routes.clientHome,
+    label: "Dashboard",
+    Icon: LayoutDashboard,
+    match: (path: string) => path === routes.clientHome,
+  },
   {
     href: routes.clientSearch,
     label: "Buscar Prestadores",
@@ -25,20 +43,34 @@ const NAV_ITEMS = [
     Icon: CalendarDays,
     match: (path: string) => path.startsWith(routes.clientAppointments),
   },
-  { href: routes.clientVehicles, label: "Meus Veículos", Icon: Car, match: (path: string) => path.startsWith(routes.clientVehicles) },
+  {
+    href: routes.clientVehicles,
+    label: "Meus Veículos",
+    Icon: Car,
+    match: (path: string) => path.startsWith(routes.clientVehicles),
+  },
   {
     href: routes.clientNotifications,
     label: "Notificações",
     Icon: Bell,
     match: (path: string) => path.startsWith(routes.clientNotifications),
   },
-  { href: routes.clientProfile, label: "Meu Perfil", Icon: Settings, match: (path: string) => path.startsWith(routes.clientProfile) },
+  {
+    href: routes.clientProfile,
+    label: "Meu Perfil",
+    Icon: Settings,
+    match: (path: string) => path.startsWith(routes.clientProfile),
+  },
 ] as const;
 
 function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   return (
     <nav aria-label="Navegação do cliente" className="flex h-full flex-col gap-1 px-4 py-6">
-      <Link href={routes.clientHome} onClick={onNavigate} className="mb-8 flex items-center gap-2 px-2 text-orange-500">
+      <Link
+        href={routes.clientHome}
+        onClick={onNavigate}
+        className="mb-8 flex items-center gap-2 px-2 text-orange-500"
+      >
         <Wrench aria-hidden className="h-6 w-6" />
         <span className="text-xl font-extrabold">MobiFix</span>
       </Link>
@@ -95,7 +127,12 @@ export function ClientShell({ children }: { children: ReactNode }) {
       {/* Gaveta em telas pequenas */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
+          <button
+            type="button"
+            aria-label="Fechar menu"
+            className="absolute inset-0 bg-black/50"
+            onClick={() => setMenuOpen(false)}
+          />
           <aside className="relative h-full w-64 bg-[#1e2127]">
             <button
               type="button"
@@ -121,7 +158,10 @@ export function ClientShell({ children }: { children: ReactNode }) {
         </button>
 
         <form onSubmit={handleSearch} role="search" className="relative min-w-0 max-w-md flex-1">
-          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+          />
           <input
             name="q"
             type="search"
@@ -152,9 +192,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
             aria-label="Configurações da conta"
             className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
           >
-            <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-100 text-sm font-bold text-orange-600">
-              {(firstName || "?").charAt(0).toUpperCase()}
-            </span>
+            <ProfileAvatar name={firstName || "Usuário"} className="h-8 w-8 text-sm" />
             <span className="hidden sm:inline">{firstName ? `Olá, ${firstName}!` : "Olá!"}</span>
           </Link>
           <button

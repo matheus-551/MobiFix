@@ -5,6 +5,7 @@ import br.com.edu.ifpe.mobifix.api.agendamento.infrastructure.persistence.entity
 import org.jspecify.annotations.NullMarked;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,13 +20,15 @@ public interface AgendamentoJpaRepository extends JpaRepository<AgendamentoEntit
 
     @Query(
             "select count(a) from AgendamentoEntity a where a.horario.id = :horarioId and a.status"
-                + " in ('PENDENTE', 'CONFIRMADO')")
+                    + " in ('PENDENTE', 'CONFIRMADO')")
     long countByHorario_Id(@Param("horarioId") UUID horarioId);
+
+    boolean existsByHorario_Id(UUID horarioId);
 
     @Query(
             "select (count(a) > 0) from AgendamentoEntity a where a.veiculo.id = :veiculoId and"
-                + " a.data = :data and a.horaInicio = :horaInicio and a.status in ('PENDENTE',"
-                + " 'CONFIRMADO')")
+                    + " a.data = :data and a.horaInicio = :horaInicio and a.status in ('PENDENTE',"
+                    + " 'CONFIRMADO')")
     boolean existsByVeiculo_IdAndDataAndHoraInicio(
             @Param("veiculoId") UUID veiculoId,
             @Param("data") LocalDate data,
@@ -34,11 +37,31 @@ public interface AgendamentoJpaRepository extends JpaRepository<AgendamentoEntit
     @Query(
             "select a from AgendamentoEntity a where a.id = :id and (a.cliente.id = :usuarioId or"
                     + " a.prestador.usuario.id = :usuarioId)")
+    @EntityGraph(
+            attributePaths = {
+                "cliente",
+                "veiculo",
+                "veiculo.tipoVeiculo",
+                "prestador",
+                "prestador.usuario",
+                "horario",
+                "especialidade"
+            })
     Optional<AgendamentoEntity> buscarDoUsuario(
             @Param("id") UUID id, @Param("usuarioId") UUID usuarioId);
 
     @Query(
             "select a from AgendamentoEntity a where a.cliente.id = :usuarioId or"
                     + " a.prestador.usuario.id = :usuarioId")
+    @EntityGraph(
+            attributePaths = {
+                "cliente",
+                "veiculo",
+                "veiculo.tipoVeiculo",
+                "prestador",
+                "prestador.usuario",
+                "horario",
+                "especialidade"
+            })
     Page<AgendamentoEntity> listarDoUsuario(@Param("usuarioId") UUID usuarioId, Pageable pageable);
 }

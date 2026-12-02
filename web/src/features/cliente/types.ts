@@ -78,6 +78,11 @@ export interface ApiAppointment {
   veiculoId: string;
   horarioId: string;
   especialidadeId: number;
+  especialidadeIds?: number[];
+  descricaoProblema?: string;
+  clienteNome?: string;
+  veiculoTipo?: string;
+  veiculoModelo?: string;
   data: string; // yyyy-MM-dd
   horaInicio: string; // HH:mm[:ss]
   status: ApiAppointmentStatus;
@@ -112,7 +117,6 @@ export interface ClientAppointment {
   slotId: string;
   date: string; // yyyy-MM-dd
   time: string; // HH:mm
-  /** A API não possui descrição do problema: fica sempre vazia. */
   description: string;
   status: AppointmentStatus;
   createdAt: Date | null;

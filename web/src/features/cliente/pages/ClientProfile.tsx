@@ -1,5 +1,7 @@
 "use client";
 
+import { ProfilePhotoEditor } from "@/shared/components/ProfilePhotoEditor";
+import { ClientAddressEditor } from "@/shared/components/ClientAddressEditor";
 import { useState } from "react";
 import type { ClientProfile as ClientProfileData } from "@/shared/types/domain";
 import { DeactivateAccountCard } from "@/features/auth/components/DeactivateAccountCard";
@@ -18,10 +20,14 @@ export default function ClientProfile() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold text-gray-900">Configurações da Conta</h1>
-        <p className="mt-1 text-sm text-gray-500">Atualize suas informações pessoais, de segurança e privacidade.</p>
+        <p className="mt-1 text-sm text-gray-500">
+          Atualize suas informações pessoais, de segurança e privacidade.
+        </p>
       </header>
 
       {initial ? <ProfileInfoForm initial={initial} /> : <LoadingSkeleton label="Carregando seu perfil..." />}
+      <ProfilePhotoEditor name={profile ? `${profile.firstName} ${profile.lastName}` : "Cliente"} />
+      <ClientAddressEditor />
       <PasswordForm />
       <DeactivateAccountCard />
     </div>

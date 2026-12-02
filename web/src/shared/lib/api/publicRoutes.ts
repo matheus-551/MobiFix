@@ -8,7 +8,7 @@ const PUBLIC_GET_PATHS: readonly RegExp[] = [
   /^\/especialidades$/,
   /^\/prestadores$/,
   /^\/prestadores\/(?!me(?:\/|$))[^/]+$/,
-  /^\/prestadores\/(?!me(?:\/|$))[^/]+\/horarios$/,
+  /^\/prestadores\/(?!me(?:\/|$))[^/]+\/(?:horarios|foto)$/,
 ];
 
 /** `path` relativo a `/api/v1`, sem a query string. */

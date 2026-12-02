@@ -19,7 +19,6 @@ import { ensureApiUser } from "./vehicleService";
  * Agendamentos pela API (`/api/v1/agendamentos`). Este arquivo é o único ponto de acesso do web a esse recurso:
  * o painel do cliente e o do prestador usam as mesmas funções. A API devolve apenas IDs; os nomes exibidos
  * (prestador, veículo e serviço) vêm de `/prestadores/{id}`, `/veiculos/me` e `/especialidades`.
- * A API não possui descrição do problema, então ela não é enviada nem exibida.
  */
 
 /** A API aceita de 1 a 100 itens por página. */
@@ -57,7 +56,9 @@ export function lastChangeOf(appointment: ApiAppointment): Date | null {
 export async function fetchApiAppointments(): Promise<ApiAppointment[]> {
   const all: ApiAppointment[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await apiRequest<ApiAppointmentPage>("/agendamentos/me", { query: { page, size: PAGE_SIZE } });
+    const result = await apiRequest<ApiAppointmentPage>("/agendamentos/me", {
+      query: { page, size: PAGE_SIZE },
+    });
     all.push(...result.content);
     if (page + 1 >= result.totalPages) return all;
   }
@@ -77,7 +78,10 @@ export async function loadSpecialtyNames(): Promise<Map<number, string>> {
   return new Map(items.map((item) => [item.id, item.nome]));
 }
 
-async function toClientAppointments(appointments: ApiAppointment[], myVehicles: ApiVehicle[]): Promise<ClientAppointment[]> {
+async function toClientAppointments(
+  appointments: ApiAppointment[],
+  myVehicles: ApiVehicle[],
+): Promise<ClientAppointment[]> {
   if (appointments.length === 0) return [];
 
   const providerIds = [...new Set(appointments.map((item) => item.prestadorId))];
@@ -90,7 +94,9 @@ async function toClientAppointments(appointments: ApiAppointment[], myVehicles: 
     loadSpecialtyNames(),
     Promise.all(providerIds.map((id) => getProvider(id).catch(() => null))),
     Promise.all(
-      missingVehicleIds.map((id) => apiRequest<ApiVehicle>(`/veiculos/${encodeURIComponent(id)}`).catch(() => null)),
+      missingVehicleIds.map((id) =>
+        apiRequest<ApiVehicle>(`/veiculos/${encodeURIComponent(id)}`).catch(() => null),
+      ),
     ),
   ]);
 
@@ -107,12 +113,14 @@ async function toClientAppointments(appointments: ApiAppointment[], myVehicles: 
         providerName: providerNames.get(item.prestadorId) ?? "Prestador",
         vehicleId: item.veiculoId,
         vehicleLabel: vehicle ? vehicleLabel(vehicle) : "Veículo removido",
-        specialtyIds: [item.especialidadeId],
-        specialtyNames: [specialtyNames.get(item.especialidadeId) ?? "Serviço"],
+        specialtyIds: item.especialidadeIds ?? [item.especialidadeId],
+        specialtyNames: (item.especialidadeIds ?? [item.especialidadeId]).map(
+          (id) => specialtyNames.get(id) ?? "Serviço",
+        ),
         slotId: item.horarioId,
         date: item.data,
         time: formatTime(item.horaInicio),
-        description: "",
+        description: item.descricaoProblema ?? "",
         status: toAppointmentStatus(item.status),
         createdAt: new Date(item.criadoEm),
         updatedAt: lastChangeOf(item),
@@ -130,7 +138,10 @@ async function loadMyVehicles(): Promise<ApiVehicle[]> {
  * pois sem ele a rota responde 404. Do mais próximo para o mais distante no futuro e, depois, do mais recente
  * para o mais antigo no passado.
  */
-export async function listClientAppointments(profile: ClientProfile | null, email: string | null): Promise<ClientAppointment[]> {
+export async function listClientAppointments(
+  profile: ClientProfile | null,
+  email: string | null,
+): Promise<ClientAppointment[]> {
   await ensureApiUser(profile, email);
   const [appointments, vehicles] = await Promise.all([fetchApiAppointments(), loadMyVehicles()]);
   return toClientAppointments(appointments, vehicles);
@@ -153,8 +164,8 @@ export async function getClientAppointment(id: string): Promise<ClientAppointmen
 export interface NewAppointmentInput {
   vehicleId: string;
   slotId: string;
-  /** A API recebe uma única especialidade por agendamento. */
-  specialtyId: number;
+  specialtyIds: number[];
+  description: string;
 }
 
 /**
@@ -164,7 +175,12 @@ export interface NewAppointmentInput {
 export async function createAppointment(input: NewAppointmentInput): Promise<string> {
   const created = await apiRequest<ApiAppointment>("/agendamentos", {
     method: "POST",
-    body: { veiculoId: input.vehicleId, horarioId: input.slotId, especialidadeId: input.specialtyId },
+    body: {
+      veiculoId: input.vehicleId,
+      horarioId: input.slotId,
+      especialidadeIds: input.specialtyIds,
+      descricaoProblema: input.description.trim(),
+    },
   });
   return created.id;
 }

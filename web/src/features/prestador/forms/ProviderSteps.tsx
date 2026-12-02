@@ -1,8 +1,8 @@
 "use client";
 
-import { BRAZILIAN_STATES } from "@/shared/constants/catalog";
+import { AddressFields } from "@/shared/components/AddressFields";
 import { EMAIL_VERIFICATION_ENABLED } from "@/shared/config/features";
-import { PasswordField, SelectField, TextField } from "@/shared/components/FormControls";
+import { PasswordField, TextField } from "@/shared/components/FormControls";
 import { formatPhone } from "@/shared/utils/format";
 import { TermsCheckbox } from "@/features/auth/components/TermsCheckbox";
 import type { ProviderFormValues } from "../models/registration";
@@ -19,8 +19,6 @@ export interface StepProps {
   errors: ProviderErrors;
   update: <K extends keyof ProviderFormValues>(key: K, value: ProviderFormValues[K]) => void;
 }
-
-const STATE_OPTIONS = BRAZILIAN_STATES.map((uf) => ({ value: uf, label: uf }));
 
 export function PersonalStep({ values, errors, update }: StepProps) {
   return (
@@ -87,87 +85,45 @@ export function PersonalStep({ values, errors, update }: StepProps) {
 
 export function CompanyStep({ values, errors, update }: StepProps) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <TextField
-        label="Nome da Empresa / Oficina"
+        label="Nome da Empresa/Oficina"
         name="companyName"
-        autoComplete="organization"
-        placeholder="Ex: AutoTech Solutions"
         value={values.companyName}
-        onChange={(e) => update("companyName", e.target.value)}
+        onChange={(event) => update("companyName", event.target.value)}
         error={errors.companyName}
+        maxLength={150}
         required
       />
-
-      <TextField
-        label="Logradouro"
-        name="address"
-        autoComplete="street-address"
-        placeholder="Rua Júlio de Castilhos"
-        value={values.address}
-        onChange={(e) => update("address", e.target.value)}
-        error={errors.address}
-        required
+      <AddressFields
+        value={{
+          logradouro: values.address,
+          numero: values.number,
+          complemento: values.complement,
+          bairro: values.neighborhood,
+          cidade: values.city,
+          uf: values.state,
+          cep: values.zipCode,
+        }}
+        errors={{
+          logradouro: errors.address,
+          numero: errors.number,
+          complemento: errors.complement,
+          bairro: errors.neighborhood,
+          cidade: errors.city,
+          uf: errors.state,
+          cep: errors.zipCode,
+        }}
+        onChange={(address) => {
+          update("address", address.logradouro);
+          update("number", address.numero);
+          update("complement", address.complemento);
+          update("neighborhood", address.bairro);
+          update("city", address.cidade);
+          update("state", address.uf);
+          update("zipCode", address.cep);
+        }}
       />
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Número"
-          name="number"
-          value={values.number}
-          onChange={(event) => update("number", event.target.value)}
-          error={errors.number}
-          required
-        />
-        <TextField
-          label="Bairro"
-          name="neighborhood"
-          value={values.neighborhood}
-          onChange={(event) => update("neighborhood", event.target.value)}
-          error={errors.neighborhood}
-          required
-        />
-        <TextField
-          label="Complemento"
-          name="complement"
-          value={values.complement}
-          onChange={(event) => update("complement", event.target.value)}
-          error={errors.complement}
-        />
-        <TextField
-          label="CEP"
-          name="zipCode"
-          inputMode="numeric"
-          autoComplete="postal-code"
-          value={values.zipCode}
-          onChange={(event) => update("zipCode", event.target.value)}
-          error={errors.zipCode}
-          required
-        />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-        <TextField
-          label="Cidade"
-          name="city"
-          autoComplete="address-level2"
-          placeholder="Ex: Porto Alegre"
-          value={values.city}
-          onChange={(e) => update("city", e.target.value)}
-          error={errors.city}
-          required
-        />
-        <SelectField
-          label="Estado"
-          name="state"
-          autoComplete="address-level1"
-          placeholder="UF"
-          options={STATE_OPTIONS}
-          value={values.state}
-          onChange={(e) => update("state", e.target.value)}
-          error={errors.state}
-          required
-        />
-      </div>
     </div>
   );
 }

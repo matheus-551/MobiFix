@@ -1,5 +1,7 @@
 "use client";
 
+import { Modal } from "@/features/cliente/components/Modal";
+import { Button } from "@/shared/components/Button";
 import { useState } from "react";
 import Link from "next/link";
 import { routes } from "@/routes";
@@ -34,6 +36,7 @@ const ACTION =
 
 export default function ProviderRequests() {
   const { uid } = useProvider();
+  const [details, setDetails] = useState<ProviderAppointment | null>(null);
   const [tab, setTab] = useState<TabId>("requested");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toDecline, setToDecline] = useState<ProviderAppointment | null>(null);
@@ -75,11 +78,16 @@ export default function ProviderRequests() {
             type="button"
             disabled={busy}
             onClick={() => void run(item, () => approveAppointment(item.id), "Solicitação aprovada.")}
-            className={`${ACTION} border-orange-500 bg-orange-500 text-white hover:bg-orange-600`}
+            className={`${ACTION} border-green-600 bg-green-600 text-white hover:bg-green-700`}
           >
             {busy ? "Aguarde..." : "Aprovar"}
           </button>
-          <button type="button" disabled={busy} onClick={() => setToDecline(item)} className={`${ACTION} border-red-200 text-red-600 hover:bg-red-50`}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setToDecline(item)}
+            className={`${ACTION} border-red-600 bg-red-600 text-white hover:bg-red-700`}
+          >
             Recusar
           </button>
         </div>
@@ -93,12 +101,17 @@ export default function ProviderRequests() {
             disabled={busy || upcoming}
             title={upcoming ? "Disponível a partir do horário de início" : undefined}
             onClick={() => void run(item, () => completeAppointment(item.id), "Atendimento concluído.")}
-            className={`${ACTION} border-orange-500 bg-orange-500 text-white hover:bg-orange-600`}
+            className={`${ACTION} border-green-600 bg-green-600 text-white hover:bg-green-700`}
           >
             {busy ? "Aguarde..." : "Concluir"}
           </button>
           {upcoming && (
-            <button type="button" disabled={busy} onClick={() => setToDecline(item)} className={`${ACTION} border-red-200 text-red-600 hover:bg-red-50`}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setToDecline(item)}
+              className={`${ACTION} border-red-600 bg-red-600 text-white hover:bg-red-700`}
+            >
               Cancelar
             </button>
           )}
@@ -134,7 +147,10 @@ export default function ProviderRequests() {
       {notFound && (
         <Alert tone="info">
           Seu cadastro ainda não existe na API. Complete o seu perfil em{" "}
-          <Link href={routes.providerProfile} className="font-semibold underline">Meu Perfil</Link> para receber solicitações.
+          <Link href={routes.providerProfile} className="font-semibold underline">
+            Meu Perfil
+          </Link>{" "}
+          para receber solicitações.
         </Alert>
       )}
       {appointments.error !== null && !notFound && (
@@ -152,27 +168,61 @@ export default function ProviderRequests() {
       {visible.length > 0 && (
         <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-6" aria-label="Solicitações">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[40rem] text-left text-sm">
+            <table className="w-full min-w-[56rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-gray-100 text-xs font-semibold text-gray-500">
-                  <th scope="col" className="px-3 py-2">Serviço</th>
-                  <th scope="col" className="px-3 py-2">Data / Horário</th>
-                  <th scope="col" className="px-3 py-2">Solicitado em</th>
-                  <th scope="col" className="px-3 py-2">Status</th>
-                  <th scope="col" className="px-3 py-2 text-right">Ações</th>
+                  <th scope="col" className="px-3 py-2">
+                    Cliente / Veículo
+                  </th>
+                  <th scope="col" className="px-3 py-2">
+                    Serviços
+                  </th>
+                  <th scope="col" className="px-3 py-2">
+                    Data / Horário
+                  </th>
+                  <th scope="col" className="px-3 py-2">
+                    Solicitado em
+                  </th>
+                  <th scope="col" className="px-3 py-2">
+                    Status
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right">
+                    Ações
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {visible.map((item) => (
                   <tr key={item.id}>
+                    <td className="px-3 py-3">
+                      <p className="font-semibold text-gray-900">{item.clientName}</p>
+                      <p className="text-xs text-gray-600">
+                        {item.vehicleType} · {item.vehicleModel}
+                      </p>
+                    </td>
                     <td className="px-3 py-3 font-semibold text-gray-900">{item.specialtyName}</td>
                     <td className="px-3 py-3 text-gray-700">
                       {formatRelativeDate(item.date)}
                       <span className="block text-xs text-gray-400">às {item.time}</span>
                     </td>
-                    <td className="px-3 py-3 text-gray-600">{item.createdAt ? new Intl.DateTimeFormat("pt-BR").format(item.createdAt) : "—"}</td>
-                    <td className="px-3 py-3"><StatusBadge status={item.status} /></td>
-                    <td className="px-3 py-3">{actionsFor(item)}</td>
+                    <td className="px-3 py-3 text-gray-600">
+                      {item.createdAt ? new Intl.DateTimeFormat("pt-BR").format(item.createdAt) : "—"}
+                    </td>
+                    <td className="px-3 py-3">
+                      <StatusBadge status={item.status} />
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-col items-end gap-2">
+                        <button
+                          type="button"
+                          className={`${ACTION} border-blue-200 bg-blue-50 text-blue-800`}
+                          onClick={() => setDetails(item)}
+                        >
+                          Ver detalhes
+                        </button>
+                        {actionsFor(item)}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -181,12 +231,51 @@ export default function ProviderRequests() {
         </section>
       )}
 
+      {details && (
+        <Modal title="Detalhes da solicitação" onClose={() => setDetails(null)}>
+          <dl className="space-y-4 text-sm">
+            {[
+              ["Cliente", details.clientName],
+              ["Tipo de veículo", details.vehicleType],
+              ["Modelo", details.vehicleModel],
+              ["Serviços", details.specialtyName],
+              ["Data e horário", `${formatRelativeDate(details.date)} às ${details.time}`],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-gray-500">{label}</dt>
+                <dd className="font-semibold text-gray-900">{value}</dd>
+              </div>
+            ))}
+            <div>
+              <dt className="text-gray-500">Status</dt>
+              <dd>
+                <StatusBadge status={details.status} />
+              </dd>
+            </div>
+            <div>
+              <dt className="text-gray-500">Descrição do problema</dt>
+              <dd className="whitespace-pre-wrap text-gray-900">{details.description || "Não informada."}</dd>
+            </div>
+          </dl>
+          <div className="mt-6">
+            <Button variant="secondary" onClick={() => setDetails(null)}>
+              Fechar
+            </Button>
+          </div>
+        </Modal>
+      )}
+
       {toDecline && (
         <ConfirmDialog
-          title={toDecline.status === "requested" ? "Deseja recusar esta solicitação?" : "Deseja cancelar este agendamento?"}
+          title={
+            toDecline.status === "requested"
+              ? "Deseja recusar esta solicitação?"
+              : "Deseja cancelar este agendamento?"
+          }
           description={
             <>
-              {toDecline.specialtyName} em {formatRelativeDate(toDecline.date)} às {toDecline.time}. Esta ação não poderá ser desfeita.
+              {toDecline.specialtyName} em {formatRelativeDate(toDecline.date)} às {toDecline.time}. Esta ação
+              não poderá ser desfeita.
             </>
           }
           confirmLabel={toDecline.status === "requested" ? "Recusar" : "Cancelar agendamento"}

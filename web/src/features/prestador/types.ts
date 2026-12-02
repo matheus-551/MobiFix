@@ -44,11 +44,15 @@ export interface ApiSlot {
 
 /**
  * Agendamento recebido pelo prestador (`GET /agendamentos/me`). A API identifica o cliente apenas por ID e não
- * informa veículo, valor nem avaliação ao prestador.
+ * inclui cliente e veículo; valor e avaliação não estão disponíveis.
  */
 export interface ProviderAppointment {
   id: string;
   clientId: string;
+  clientName: string;
+  vehicleType: string;
+  vehicleModel: string;
+  description: string;
   specialtyName: string;
   date: string; // yyyy-MM-dd
   time: string; // HH:mm
