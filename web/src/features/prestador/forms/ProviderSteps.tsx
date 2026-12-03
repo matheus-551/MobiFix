@@ -192,7 +192,7 @@ export function ConfirmationStep({ values, errors, update, catalog }: StepProps)
       </dl>
       <p className="rounded-lg bg-orange-50 px-4 py-3 text-xs text-orange-900">
         {EMAIL_VERIFICATION_ENABLED
-          ? "Ao continuar, criaremos sua conta e enviaremos um link de verificação para o e-mail informado; o acesso só é liberado depois que você clicar nesse link. "
+          ? "Ao continuar, criaremos sua conta e enviaremos um código numérico para o e-mail informado; digite esse código no MobiFix para liberar o acesso. "
           : "Ao continuar, criaremos sua conta e você já poderá acessá-la. "}
         Seu perfil profissional ficará disponível na busca após a conclusão do cadastro.
       </p>

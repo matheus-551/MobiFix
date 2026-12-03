@@ -18,6 +18,7 @@
     "src/features/auth/config/routeProtection.ts",
     "src/shared/utils/flags.ts",
     "src/shared/utils/timeout.ts",
+    "src/shared/utils/sessionPolicy.ts",
     "src/shared/lib/api/publicRoutes.ts",
     "src/shared/lib/api/ApiError.ts",
     "src/shared/lib/api/proxy.ts",
