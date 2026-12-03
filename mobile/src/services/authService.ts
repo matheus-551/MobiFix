@@ -6,6 +6,7 @@ import {
 } from 'firebase/auth';
 
 import { auth } from '../config/firebase';
+import { prepararSaida } from './encerramentoSessao';
 import { api, ErroApi, Opcoes } from './api';
 import { CriarPerfilProfissional, PerfilProfissionalApi, UsuarioApi, Endereco } from './contratos';
 import { Papel } from '../types';
@@ -167,7 +168,10 @@ export const entrar = (email: string, senha: string) =>
 
 export const recuperarSenha = (email: string) => sendPasswordResetEmail(auth, email.trim().toLowerCase());
 
-export const sair = () => signOut(auth);
+export const sair = async () => {
+    await prepararSaida();
+    await signOut(auth);
+};
 
 const MENSAGENS: Record<string, string> = {
     'auth/invalid-credential': 'E-mail ou senha incorretos.',

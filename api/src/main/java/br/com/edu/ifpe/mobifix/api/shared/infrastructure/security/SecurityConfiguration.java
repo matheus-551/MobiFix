@@ -48,6 +48,10 @@ public class SecurityConfiguration {
                                         "/v3/api-docs/**")
                                 .permitAll()
                                 .requestMatchers(
+                                        HttpMethod.POST,
+                                        "/api/v1/notificacoes/dispositivos/{id}/revogar")
+                                .permitAll()
+                                .requestMatchers(
                                         "/api/v1/prestadores/me", "/api/v1/prestadores/me/**")
                                 .authenticated()
                                 .requestMatchers(

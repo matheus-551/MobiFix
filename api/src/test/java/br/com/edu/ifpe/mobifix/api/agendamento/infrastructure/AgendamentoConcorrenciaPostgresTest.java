@@ -320,6 +320,11 @@ class AgendamentoConcorrenciaPostgresTest {
     void limparSomenteDadosDesteTeste() {
         for (UUID id : contasCriadas) {
             jdbc.update(
+                    "delete from envio_push where notificacao_id in (select id from notificacao where usuario_id = ?)",
+                    id);
+            jdbc.update("delete from notificacao where usuario_id = ?", id);
+            jdbc.update("delete from dispositivo_push where usuario_id = ?", id);
+            jdbc.update(
                     "delete from avaliacao_servico where avaliacao_id in (select id from avaliacao"
                             + " where cliente_id = ?)",
                     id);

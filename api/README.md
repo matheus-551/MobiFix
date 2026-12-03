@@ -365,3 +365,16 @@ O web usa o mesmo instante de autenticação, agenda o logout e confere o prazo 
 6. Confira o login persistido ao reabrir o navegador. Os testes automatizados simulam o limite exato de cinco horas sem alterar o relógio da EC2 ou reduzir o prazo em produção.
 
 Os testes de integração usam SMTP/Firebase substitutos, sem enviar mensagens reais ou exigir credenciais. Cobrem consumo e proteção do código, limites persistidos, outro usuário, troca de endereço, envio concorrente e falhas de serviços. O teste de entrega na caixa de entrada depende da configuração Gmail e deve ser feito com conta real após essa configuração.
+
+
+## Notificações Android
+
+A API mantém histórico por usuário e uma fila PostgreSQL para Expo Push. Novas solicitações avisam o prestador; mudanças de status e reagendamentos avisam cliente e prestador; avaliações novas avisam o prestador. O aviso é registrado na mesma transação da operação, inclusive quando feita pelo web. A entrega externa ocorre depois, por um worker. Não utiliza Firestore.
+
+`PUSH_ENABLED` é `false` por padrão. Para habilitar em produção, configure `PUSH_ENABLED=true` e `EXPO_PUSH_ACCESS_TOKEN` no servidor, após configurar FCM v1 e Enhanced push security no Expo. `PUSH_INTERVAL_MS` ajusta o intervalo padrão de 30000 ms. Não coloque a credencial Expo no aplicativo.
+
+O histórico está em `GET /api/v1/notificacoes/me`, com página e tamanho (máximo 50), consulta individual e marcação de leitura. O registro de dispositivo exige autenticação, segredo de instalação e prazo de sessão de até cinco horas. A revogação pública exige o segredo e a versão atual do vínculo, permitindo logout mesmo após expirar o token. Um vínculo antigo não revoga o vínculo de outra conta.
+
+As três tabelas novas são criadas pelo JPA com a atualização de esquema já adotada. O envio tem novas tentativas, consulta de recibos e desativação de tokens inválidos. Aceitação pelo provedor não comprova entrega ou leitura; interrupções após envio podem causar duplicação do aviso externo. O histórico e os detalhes permanecem protegidos por conta.
+
+O [guia Android](../mobile/docs/notificacoes-android.md) explica variáveis, credenciais, geração do APK e validação no dispositivo. A API deve estar ligada para despachar avisos; pendências são retomadas ao reiniciar, respeitando validade da sessão e do evento.

@@ -150,6 +150,12 @@ public class OpenApiConfiguration {
                                                                         "/api/v1/prestadores/{id}")
                                                                 || path.equals(
                                                                         "/api/v1/prestadores/{prestadorId}/horarios")));
+                                        if (method == PathItem.HttpMethod.POST
+                                                && path.equals(
+                                                        "/api/v1/notificacoes/dispositivos/{instalacaoId}/revogar")) {
+                                            protegida = false;
+                                        }
+
                                         if (protegida) {
                                             operation.addSecurityItem(
                                                     new io.swagger.v3.oas.models.security

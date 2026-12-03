@@ -42,6 +42,14 @@
                     "isAndroidForegroundServiceEnabled": false,
                     "motionUsagePermission": false
                 }
+            ],
+            [
+                "expo-notifications",
+                {
+                    "color": "#F97316",
+                    "defaultChannel": "mobifix",
+                    "enableBackgroundRemoteNotifications": false
+                }
             ]
         ],
         "scheme": "mobifix"

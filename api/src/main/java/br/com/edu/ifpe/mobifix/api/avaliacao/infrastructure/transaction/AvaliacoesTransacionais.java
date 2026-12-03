@@ -5,6 +5,7 @@ import br.com.edu.ifpe.mobifix.api.avaliacao.application.GerenciarAvaliacoes;
 import br.com.edu.ifpe.mobifix.api.avaliacao.domain.model.Avaliacao;
 import br.com.edu.ifpe.mobifix.api.avaliacao.domain.model.ResumoAvaliacoes;
 import br.com.edu.ifpe.mobifix.api.avaliacao.domain.port.AvaliacaoRepository;
+import br.com.edu.ifpe.mobifix.api.notificacao.application.NotificacoesEventos;
 import br.com.edu.ifpe.mobifix.api.usuario.domain.model.TipoUsuario;
 
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -25,15 +26,24 @@ public class AvaliacoesTransacionais {
 
     private final GerenciarAvaliacoes gerenciar;
 
+    private final NotificacoesEventos notificacoes;
+
     public AvaliacoesTransacionais(
-            AvaliacaoRepository repository, @Qualifier("agendaClock") Clock clock) {
+            AvaliacaoRepository repository,
+            @Qualifier("agendaClock") Clock clock,
+            NotificacoesEventos notificacoes) {
+        this.notificacoes = notificacoes;
         this.repository = repository;
         this.gerenciar = new GerenciarAvaliacoes(repository, clock);
     }
 
     @Transactional
     public Avaliacao criar(String firebaseId, UUID agendamentoId, AvaliarCommand command) {
-        return gerenciar.criar(firebaseId, agendamentoId, command);
+        Avaliacao item = gerenciar.criar(firebaseId, agendamentoId, command);
+
+        notificacoes.avaliacaoRecebida(item);
+
+        return item;
     }
 
     @Transactional

@@ -1,6 +1,7 @@
 import { signOut, type User } from 'firebase/auth';
 
 import { auth } from '../config/firebase';
+import { prepararSaida } from './encerramentoSessao';
 import { sessaoExpirada, vencimentoSessao } from '../utils/sessionPolicy';
 
 export const MENSAGEM_SESSAO_EXPIRADA = 'Sua sessão expirou após cinco horas. Entre novamente.';
@@ -24,7 +25,9 @@ export function observarExpiracao(ouvinte: () => void) {
 export async function encerrarSessao(uid: string) {
     if (auth.currentUser?.uid !== uid) return;
     ouvintes.forEach((ouvinte) => ouvinte());
-    await signOut(auth);
+    await prepararSaida();
+
+    if (auth.currentUser?.uid === uid) await signOut(auth);
 }
 
 export async function validarSessao(usuario: User): Promise<number> {

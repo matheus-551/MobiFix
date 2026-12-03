@@ -85,7 +85,7 @@ Utilize contas e dados de desenvolvimento. A API e o SMTP devem estar disponíve
 7. Avalie um atendimento concluído com nota geral e por serviço. Verifique a mudança para **Editar avaliação**, altere e exclua. Confira as notas na oficina, no histórico do prestador e na listagem de avaliações recebidas. A média deve vir do resumo do servidor.
 8. Nos dois perfis, altere dados e endereço, adicione uma foto e depois remova. O botão de remoção só aparece quando há foto. Confira a foto pública da oficina no cliente. Valide desativação com uma conta de teste.
 9. Reinicie o aplicativo e retorne após deixá-lo em segundo plano. Ao completar cinco horas do login, deve exigir nova autenticação; renovar o token não reinicia o prazo. Faça a verificação em ambiente de desenvolvimento sem alterar o limite de produção.
-10. Percorra as telas em Android e iOS, incluindo teclado, botão voltar, seleção de imagem, ausência de internet e estados vazios. Chat/notificações devem informar indisponibilidade sem simular sucesso.
+10. Percorra as telas em Android e iOS, incluindo teclado, botão voltar, seleção de imagem, ausência de internet e estados vazios. Chat deve informar indisponibilidade sem simular sucesso. Notificações possuem histórico real; push está disponível no APK Android configurado.
 
 ## Organização do código
 
@@ -132,3 +132,8 @@ Para validar no aparelho:
 5. Confira os ícones de carro, moto, caminhão e ônibus nos tipos de veículo, veículos cadastrados e atendimentos. Percorra as telas com fonte ampliada e confirme que rótulos, filtros e ações continuam legíveis.
 
 A paleta diferencia a ação principal, ações secundárias, aprovação/conclusão, reagendamento e ações destrutivas. Os botões conservam texto e ícone; o estado de um atendimento também é informado pelo nome, sem depender apenas de cores.
+
+
+## Notificações Android e APK
+
+Consulte o [guia de configuração e teste de push](docs/notificacoes-android.md). O perfil EAS `homologacao` gera APK conectado à API publicada. A criação do projeto Expo e o cadastro Android no Firebase são necessários antes do primeiro build.
