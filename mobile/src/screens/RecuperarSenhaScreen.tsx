@@ -9,7 +9,10 @@ import { emailValido } from '../utils/validators';
 
 type Props = { emailInicial?: string; onVoltar: () => void };
 
-export default function RecuperarSenhaScreen({ emailInicial = '', onVoltar }: Props) {
+export default function RecuperarSenhaScreen({
+  emailInicial = '',
+  onVoltar,
+}: Props) {
   const [email, setEmail] = useState(emailInicial);
   const [erro, setErro] = useState('');
   const [enviado, setEnviado] = useState(false);
@@ -41,14 +44,16 @@ export default function RecuperarSenhaScreen({ emailInicial = '', onVoltar }: Pr
       {enviado ? (
         <>
           <Text style={styles.ok}>
-            Se esse e-mail estiver cadastrado, você receberá em instantes um link para criar uma nova senha. Confira também a caixa de spam.
+            Se esse e-mail estiver cadastrado, você receberá em instantes um
+            link para criar uma nova senha. Confira também a caixa de spam.
           </Text>
           <Botao titulo="Voltar para o login" onPress={onVoltar} />
         </>
       ) : (
         <>
           <Text style={styles.texto}>
-            Informe o e-mail da sua conta. Enviaremos um link para você definir uma nova senha.
+            Informe o e-mail da sua conta. Enviaremos um link para você definir
+            uma nova senha.
           </Text>
           <Campo
             placeholder="E-mail"
@@ -62,7 +67,11 @@ export default function RecuperarSenhaScreen({ emailInicial = '', onVoltar }: Pr
             onSubmitEditing={enviar}
           />
           {erro !== '' && <Text style={styles.erro}>{erro}</Text>}
-          <Botao titulo="Enviar link" onPress={enviar} carregando={carregando} />
+          <Botao
+            titulo="Enviar link"
+            onPress={enviar}
+            carregando={carregando}
+          />
         </>
       )}
     </Tela>
@@ -70,10 +79,27 @@ export default function RecuperarSenhaScreen({ emailInicial = '', onVoltar }: Pr
 }
 
 const styles = StyleSheet.create({
-  topo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
+  topo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 16,
+  },
   voltar: { fontSize: 20, color: colors.ink },
   titulo: { fontSize: 15, fontWeight: '600', color: colors.ink },
-  texto: { fontSize: 13, color: colors.muted, marginBottom: 16, lineHeight: 20 },
-  ok: { fontSize: 13, color: colors.success, backgroundColor: colors.successBg, padding: 14, borderRadius: 10, lineHeight: 20 },
+  texto: {
+    fontSize: 13,
+    color: colors.muted,
+    marginBottom: 16,
+    lineHeight: 20,
+  },
+  ok: {
+    fontSize: 13,
+    color: colors.success,
+    backgroundColor: colors.successBg,
+    padding: 14,
+    borderRadius: 10,
+    lineHeight: 20,
+  },
   erro: { color: colors.error, fontSize: 12, textAlign: 'center' },
 });

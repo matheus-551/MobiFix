@@ -1,33 +1,68 @@
-import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 import { colors } from '../theme/colors';
 
 type Props = {
   titulo: string;
   onPress?: () => void;
-  variante?: 'primario' | 'contorno';
+  variante?: 'primario' | 'contorno' | 'perigo' | 'aviso';
   carregando?: boolean;
   desabilitado?: boolean;
+  compacto?: boolean;
+  icone?: keyof typeof Ionicons.glyphMap;
 };
 
-export default function Botao({ titulo, onPress, variante = 'primario', carregando, desabilitado }: Props) {
+export default function Botao({
+  titulo,
+  onPress,
+  variante = 'primario',
+  carregando,
+  desabilitado,
+  compacto,
+  icone,
+}: Props) {
+  const fundo =
+    variante === 'perigo'
+      ? colors.error
+      : variante === 'aviso'
+        ? colors.warning
+        : colors.primary;
   const contorno = variante === 'contorno';
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={titulo}
+      accessibilityState={{
+        disabled: Boolean(desabilitado || carregando),
+        busy: Boolean(carregando),
+      }}
+      disabled={desabilitado || carregando}
       onPress={onPress}
-      disabled={carregando || desabilitado}
       style={({ pressed }) => [
         styles.base,
-        contorno ? styles.contorno : styles.primario,
-        pressed && (contorno ? styles.contornoPressed : styles.primarioPressed),
-        (carregando || desabilitado) && styles.disabled,
+        {
+          backgroundColor: contorno ? colors.white : fundo,
+          borderColor: fundo,
+        },
+        compacto && styles.compacto,
+        (pressed || desabilitado || carregando) && styles.reduzido,
       ]}
     >
       {carregando ? (
-        <ActivityIndicator color={contorno ? colors.primary : colors.white} />
+        <ActivityIndicator color={contorno ? fundo : colors.white} />
       ) : (
-        <Text style={[styles.texto, contorno && { color: colors.primary }]}>{titulo}</Text>
+        <>
+          {icone && (
+            <Ionicons
+              name={icone}
+              size={18}
+              color={contorno ? fundo : colors.white}
+            />
+          )}
+          <Text style={[styles.texto, contorno && { color: fundo }]}>
+            {titulo}
+          </Text>
+        </>
       )}
     </Pressable>
   );
@@ -35,18 +70,18 @@ export default function Botao({ titulo, onPress, variante = 'primario', carregan
 
 const styles = StyleSheet.create({
   base: {
-    borderWidth: 1.5,
-    borderColor: colors.primary,
+    flexDirection: 'row',
+    gap: 7,
+    borderWidth: 1,
     borderRadius: 10,
-    paddingVertical: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 14,
+    marginTop: 12,
+    minHeight: 44,
   },
-  primario: { backgroundColor: colors.primary },
-  primarioPressed: { backgroundColor: colors.primaryPressed, borderColor: colors.primaryPressed },
-  contorno: { backgroundColor: colors.background },
-  contornoPressed: { backgroundColor: colors.primarySoft },
-  disabled: { opacity: 0.6 },
+  compacto: { alignSelf: 'flex-start', paddingVertical: 9 },
+  reduzido: { opacity: 0.55 },
   texto: { color: colors.white, fontSize: 14, fontWeight: '600' },
 });

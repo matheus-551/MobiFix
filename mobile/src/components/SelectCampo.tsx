@@ -3,16 +3,39 @@ import { FlatList, Modal, Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme/colors';
 
-type Props = { placeholder: string; valor: string; opcoes: string[]; onChange: (v: string) => void };
+type Props = {
+  placeholder: string;
+  valor: string;
+  opcoes: string[];
+  onChange: (v: string) => void;
+};
 
-export default function SelectCampo({ placeholder, valor, opcoes, onChange }: Props) {
+export default function SelectCampo({
+  placeholder,
+  valor,
+  opcoes,
+  onChange,
+}: Props) {
   const [aberto, setAberto] = useState(false);
   return (
     <>
-      <Pressable style={styles.campo} onPress={() => setAberto(true)} accessibilityRole="button" accessibilityLabel={placeholder}>
-        <Text style={{ fontSize: 14, color: valor ? colors.ink : colors.muted }}>{valor || placeholder}</Text>
+      <Pressable
+        style={styles.campo}
+        onPress={() => setAberto(true)}
+        accessibilityRole="button"
+        accessibilityLabel={placeholder}
+      >
+        <Text
+          style={{ fontSize: 14, color: valor ? colors.ink : colors.muted }}
+        >
+          {valor || placeholder}
+        </Text>
       </Pressable>
-      <Modal visible={aberto} animationType="slide" onRequestClose={() => setAberto(false)}>
+      <Modal
+        visible={aberto}
+        animationType="slide"
+        onRequestClose={() => setAberto(false)}
+      >
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
           <Text style={styles.titulo}>{placeholder}</Text>
           <FlatList
@@ -26,12 +49,24 @@ export default function SelectCampo({ placeholder, valor, opcoes, onChange }: Pr
                   setAberto(false);
                 }}
               >
-                <Text style={[styles.itemTexto, item === valor && { color: colors.primary, fontWeight: '700' }]}>{item}</Text>
+                <Text
+                  style={[
+                    styles.itemTexto,
+                    item === valor && {
+                      color: colors.primary,
+                      fontWeight: '700',
+                    },
+                  ]}
+                >
+                  {item}
+                </Text>
               </Pressable>
             )}
           />
           <Pressable style={styles.fechar} onPress={() => setAberto(false)}>
-            <Text style={{ color: colors.primary, fontWeight: '600' }}>Cancelar</Text>
+            <Text style={{ color: colors.primary, fontWeight: '600' }}>
+              Cancelar
+            </Text>
           </Pressable>
         </SafeAreaView>
       </Modal>
@@ -49,7 +84,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   titulo: { fontSize: 16, fontWeight: '600', color: colors.ink, padding: 20 },
-  item: { paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: colors.border },
+  item: {
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
   itemTexto: { fontSize: 15, color: colors.ink },
   fechar: { alignItems: 'center', padding: 18 },
 });

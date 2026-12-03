@@ -15,6 +15,16 @@ export default function EmBreveScreen({ titulo, texto }: Props) {
 }
 
 const styles = StyleSheet.create({
-  titulo: { fontSize: 18, fontWeight: '700', color: colors.ink, textAlign: 'center' },
-  texto: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 8 },
+  titulo: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.ink,
+    textAlign: 'center',
+  },
+  texto: {
+    fontSize: 13,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: 8,
+  },
 });

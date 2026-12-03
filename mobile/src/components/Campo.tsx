@@ -1,5 +1,10 @@
 import React, { forwardRef } from 'react';
-import { StyleSheet, TextInput, TextInputProps, TextInputInstance } from 'react-native';
+import {
+  StyleSheet,
+  TextInput,
+  TextInputProps,
+  TextInputInstance,
+} from 'react-native';
 import { colors } from '../theme/colors';
 
 const Campo = forwardRef<TextInputInstance, TextInputProps>((props, ref) => (

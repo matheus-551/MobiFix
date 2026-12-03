@@ -1,5 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInputInstance, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInputInstance,
+  View,
+} from 'react-native';
 import Botao from '../components/Botao';
 import Campo from '../components/Campo';
 import Logo from '../components/Logo';
@@ -65,19 +71,16 @@ export default function LoginScreen({ onCadastro, onEsqueciSenha }: Props) {
           onSubmitEditing={aoEntrar}
         />
 
-        <Pressable style={styles.esqueci} onPress={() => onEsqueciSenha?.(email)}>
+        <Pressable
+          style={styles.esqueci}
+          onPress={() => onEsqueciSenha?.(email)}
+        >
           <Text style={styles.esqueciTexto}>Esqueci a senha</Text>
         </Pressable>
 
         {erro !== '' && <Text style={styles.erro}>{erro}</Text>}
 
         <Botao titulo="Entrar" onPress={aoEntrar} carregando={carregando} />
-        <Botao
-          titulo="Continuar com Google"
-          variante="contorno"
-          desabilitado={carregando}
-          onPress={() => Alert.alert('Google', 'Será ativado em uma próxima etapa.')}
-        />
 
         <Text style={styles.cadastro}>
           Não tem conta?{' '}
@@ -91,11 +94,27 @@ export default function LoginScreen({ onCadastro, onEsqueciSenha }: Props) {
 }
 
 const styles = StyleSheet.create({
-  marca: { fontSize: 24, fontWeight: '700', color: colors.ink, textAlign: 'center', marginTop: 12 },
+  marca: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: colors.ink,
+    textAlign: 'center',
+    marginTop: 12,
+  },
   sub: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 2 },
   esqueci: { alignSelf: 'flex-end', paddingVertical: 4 },
   esqueciTexto: { fontSize: 11, color: colors.muted },
-  erro: { color: colors.error, fontSize: 12, textAlign: 'center', marginTop: 8 },
-  cadastro: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 22 },
+  erro: {
+    color: colors.error,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  cadastro: {
+    fontSize: 12,
+    color: colors.muted,
+    textAlign: 'center',
+    marginTop: 22,
+  },
   link: { color: colors.primary, fontWeight: '500' },
 });

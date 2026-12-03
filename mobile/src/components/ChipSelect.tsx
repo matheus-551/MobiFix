@@ -2,11 +2,25 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '../theme/colors';
 
-type Props = { titulo: string; opcoes: string[]; selecionadas: string[]; onChange: (v: string[]) => void };
+type Props = {
+  titulo: string;
+  opcoes: string[];
+  selecionadas: string[];
+  onChange: (v: string[]) => void;
+};
 
-export default function ChipSelect({ titulo, opcoes, selecionadas, onChange }: Props) {
+export default function ChipSelect({
+  titulo,
+  opcoes,
+  selecionadas,
+  onChange,
+}: Props) {
   const alternar = (o: string) =>
-    onChange(selecionadas.includes(o) ? selecionadas.filter((x) => x !== o) : [...selecionadas, o]);
+    onChange(
+      selecionadas.includes(o)
+        ? selecionadas.filter((x) => x !== o)
+        : [...selecionadas, o],
+    );
   return (
     <View style={{ marginBottom: 12 }}>
       <Text style={styles.titulo}>{titulo}</Text>
@@ -21,7 +35,9 @@ export default function ChipSelect({ titulo, opcoes, selecionadas, onChange }: P
               accessibilityState={{ checked: on }}
               style={[styles.chip, on && styles.chipOn]}
             >
-              <Text style={[styles.chipTexto, on && { color: colors.white }]}>{o}</Text>
+              <Text style={[styles.chipTexto, on && { color: colors.white }]}>
+                {o}
+              </Text>
             </Pressable>
           );
         })}
@@ -33,7 +49,13 @@ export default function ChipSelect({ titulo, opcoes, selecionadas, onChange }: P
 const styles = StyleSheet.create({
   titulo: { fontSize: 12, color: colors.muted, marginBottom: 8 },
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 12 },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 20,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+  },
   chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
   chipTexto: { fontSize: 12, color: colors.ink },
 });

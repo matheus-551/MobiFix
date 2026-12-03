@@ -1,0 +1,32 @@
+import ChipSelect from './ChipSelect';
+import type { ItemCatalogo } from '../services/contratos';
+
+export default function SelecaoCatalogo({
+  titulo,
+  itens,
+  valores,
+  alterar,
+  unica = false,
+}: {
+  titulo: string;
+  itens: ItemCatalogo[];
+  valores: number[];
+  alterar: (ids: number[]) => void;
+  unica?: boolean;
+}) {
+  return (
+    <ChipSelect
+      titulo={titulo}
+      opcoes={itens.map((item) => item.nome)}
+      selecionadas={itens
+        .filter((item) => valores.includes(item.id))
+        .map((item) => item.nome)}
+      onChange={(nomes) => {
+        const ids = itens
+          .filter((item) => nomes.includes(item.nome))
+          .map((item) => item.id);
+        alterar(unica ? ids.filter((id) => !valores.includes(id)) : ids);
+      }}
+    />
+  );
+}

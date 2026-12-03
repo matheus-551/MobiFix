@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "frontend",
-    "slug": "frontend",
+    "name": "MobiFix",
+    "slug": "mobifix-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/logo.png",
@@ -9,18 +9,28 @@
     "ios": {
       "supportsTablet": true
     },
-       "android": {
-     "adaptiveIcon": {
-       "foregroundImage": "./assets/logo.png",
-       "backgroundColor": "#1C2430"
-     },
-     "predictiveBackGestureEnabled": false
-   },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo.png",
+        "backgroundColor": "#1C2430"
+      },
+      "predictiveBackGestureEnabled": false
+    },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-status-bar"
-    ]
+      "expo-router",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permitir selecionar uma foto de perfil para o MobiFix.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "scheme": "mobifix"
   }
 }
