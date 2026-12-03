@@ -1,52 +1,86 @@
-import React from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors } from '../theme/colors';
 
-type Props = {
-  titulo: string;
-  onPress?: () => void;
-  variante?: 'primario' | 'contorno';
-  carregando?: boolean;
-  desabilitado?: boolean;
+import { colors } from '../theme/colors';
+import IconeVeiculo from './IconeVeiculo';
+
+const APARENCIAS = {
+    primario: { fundo: colors.primary, borda: colors.primary, texto: colors.white },
+    contorno: { fundo: colors.white, borda: colors.border, texto: colors.ink },
+    texto: { fundo: 'transparent', borda: 'transparent', texto: colors.muted },
+    sucesso: { fundo: colors.success, borda: colors.success, texto: colors.white },
+    perigo: { fundo: colors.error, borda: colors.error, texto: colors.white },
+    perigoSuave: { fundo: colors.errorBg, borda: colors.errorBg, texto: colors.error },
+    aviso: { fundo: colors.warningBg, borda: colors.warningBg, texto: colors.warning },
 };
 
-export default function Botao({ titulo, onPress, variante = 'primario', carregando, desabilitado }: Props) {
-  const contorno = variante === 'contorno';
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      disabled={carregando || desabilitado}
-      style={({ pressed }) => [
-        styles.base,
-        contorno ? styles.contorno : styles.primario,
-        pressed && (contorno ? styles.contornoPressed : styles.primarioPressed),
-        (carregando || desabilitado) && styles.disabled,
-      ]}
-    >
-      {carregando ? (
-        <ActivityIndicator color={contorno ? colors.primary : colors.white} />
-      ) : (
-        <Text style={[styles.texto, contorno && { color: colors.primary }]}>{titulo}</Text>
-      )}
-    </Pressable>
-  );
+type Props = {
+    titulo: string;
+    onPress?: () => void;
+    variante?: keyof typeof APARENCIAS;
+    carregando?: boolean;
+    desabilitado?: boolean;
+    compacto?: boolean;
+    icone?: keyof typeof Ionicons.glyphMap;
+    tipoVeiculo?: string;
+};
+
+export default function Botao({
+    titulo,
+    onPress,
+    variante = 'primario',
+    carregando,
+    desabilitado,
+    compacto,
+    icone,
+    tipoVeiculo,
+}: Props) {
+    const aparencia = APARENCIAS[variante];
+
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={titulo}
+            accessibilityState={{ disabled: Boolean(desabilitado || carregando), busy: Boolean(carregando) }}
+            disabled={desabilitado || carregando}
+            onPress={onPress}
+            style={({ pressed }) => [
+                styles.base,
+                { backgroundColor: aparencia.fundo, borderColor: aparencia.borda },
+                compacto && styles.compacto,
+                (pressed || desabilitado || carregando) && styles.reduzido,
+            ]}
+        >
+            {carregando ? (
+                <ActivityIndicator color={aparencia.texto} />
+            ) : (
+                <>
+                    {tipoVeiculo && <IconeVeiculo tipo={tipoVeiculo} tamanho={22} />}
+
+                    {icone && <Ionicons name={icone} size={18} color={aparencia.texto} />}
+
+                    <Text style={[styles.texto, { color: aparencia.texto }]}>{titulo}</Text>
+                </>
+            )}
+        </Pressable>
+    );
 }
 
 const styles = StyleSheet.create({
-  base: {
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    borderRadius: 10,
-    paddingVertical: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 14,
-  },
-  primario: { backgroundColor: colors.primary },
-  primarioPressed: { backgroundColor: colors.primaryPressed, borderColor: colors.primaryPressed },
-  contorno: { backgroundColor: colors.background },
-  contornoPressed: { backgroundColor: colors.primarySoft },
-  disabled: { opacity: 0.6 },
-  texto: { color: colors.white, fontSize: 14, fontWeight: '600' },
+    base: {
+        flexDirection: 'row',
+        gap: 8,
+        borderWidth: 1,
+        borderRadius: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 12,
+        minHeight: 48,
+        maxWidth: '100%',
+    },
+    compacto: { alignSelf: 'flex-start', paddingVertical: 10 },
+    reduzido: { opacity: 0.5 },
+    texto: { fontSize: 14, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
 });

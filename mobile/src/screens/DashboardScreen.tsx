@@ -1,72 +1,220 @@
-import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import Card from '../components/Card';
-import Logo from '../components/Logo';
+import { router } from 'expo-router';
+import { Text, View } from 'react-native';
+
 import Tela from '../components/Tela';
-import { colors } from '../theme/colors';
-import { nomeDo, Perfil } from '../types';
+import Card from '../components/Card';
+import CartaoOficina from '../components/CartaoOficina';
+import Botao from '../components/Botao';
+import EstadoConsulta from '../components/EstadoConsulta';
+import { useAuth } from '../context/AuthContext';
+import { useConsulta } from '../hooks/useConsulta';
+import { meusAgendamentos } from '../services/agendamentoService';
+import { meusVeiculos } from '../services/veiculoService';
+import { meuResumo } from '../services/avaliacaoService';
+import { consultarPrestadorOpcional } from '../services/prestadorService';
+import { hoje, dataBr, hora, futuro, somarDias } from '../utils/datas';
+import { layout } from '../theme/layout';
 
-type Props = { perfil: Perfil | null };
+export default function DashboardScreen({ prestador = false }: { prestador?: boolean }) {
+    const { sessao } = useAuth();
 
-// Tela "04-dashboard" do Figma.
-// ATENÇÃO: os números e os cards abaixo são EXEMPLOS fixos do protótipo.
-// Serão trocados por dados reais quando o módulo de agendamentos existir.
-export default function DashboardScreen({ perfil }: Props) {
-  const nome = nomeDo(perfil).trim().split(' ')[0];
+    const consulta = useConsulta(async () => {
+        const [itens, veiculos, resumo] = await Promise.all([
+            meusAgendamentos(),
+            prestador ? Promise.resolve([]) : meusVeiculos(),
+            prestador ? meuResumo() : Promise.resolve(null),
+        ]);
 
-  return (
-    <Tela edges={['top']}>
-      <View style={styles.cabecalho}>
-        <View style={styles.saudacao}>
-          <Logo tamanho={30} />
-          <Text style={styles.ola}>{nome ? `Olá, ${nome}` : 'Olá'}</Text>
-        </View>
-        <Ionicons name="notifications-outline" size={22} color={colors.primary} accessibilityLabel="Notificações" />
-      </View>
+        const concluidos = itens
+            .filter((item) => item.status === 'CONCLUIDO')
+            .sort((a, b) => b.data.localeCompare(a.data));
 
-      <View style={styles.stats}>
-        <View style={styles.stat}>
-          <Text style={styles.statN}>2</Text>
-          <Text style={styles.statT}>Agendados</Text>
-        </View>
-        <View style={styles.stat}>
-          <Text style={styles.statN}>5</Text>
-          <Text style={styles.statT}>Concluídos</Text>
-        </View>
-      </View>
+        const ids = prestador ? [] : [...new Set(concluidos.map((item) => item.prestadorId))].slice(0, 3);
 
-      <Text style={styles.secao}>Próximo agendamento</Text>
-      <Card>
-        <Text style={styles.nome}>Troca de óleo</Text>
-        <Text style={styles.info}>Auto Center Premium · Qui, 14h</Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeT}>Confirmado</Text>
-        </View>
-      </Card>
+        const oficinas = await Promise.all(ids.map(consultarPrestadorOpcional));
 
-      <Text style={styles.secao}>Oficinas recomendadas</Text>
-      <Card>
-        <View style={styles.foto} />
-        <Text style={styles.nome}>Mecânica Express</Text>
-        <Text style={styles.info}>★ 4.6 · 3 km</Text>
-      </Card>
-    </Tela>
-  );
+        return {
+            itens,
+            veiculos,
+            resumo,
+            oficinas: oficinas.filter((item) => item !== null),
+        };
+    }, `dashboard:${prestador}`);
+
+    const proximos =
+        consulta.dados?.itens
+            .filter(
+                (item) =>
+                    ['PENDENTE', 'CONFIRMADO'].includes(item.status) && futuro(item.data, item.horaInicio),
+            )
+            .sort((a, b) => `${a.data}${a.horaInicio}`.localeCompare(`${b.data}${b.horaInicio}`)) ?? [];
+
+    return (
+        <Tela edges={[]}>
+            <Text style={layout.titulo}>Olá, {sessao?.estado === 'pronta' ? sessao.perfil.nome : ''}</Text>
+
+            <Text style={layout.discreto}>Acompanhe seus serviços automotivos.</Text>
+
+            <EstadoConsulta
+                carregando={consulta.carregando}
+                erro={consulta.erro}
+                tentar={consulta.recarregar}
+            />
+
+            {consulta.dados && (
+                <View style={layout.lista}>
+                    {prestador ? (
+                        <>
+                            <Card>
+                                <Text style={layout.subtitulo}>Resumo de atendimentos</Text>
+
+                                <Text style={layout.texto}>
+                                    {consulta.dados.itens.filter((item) => item.status === 'PENDENTE').length}{' '}
+                                    solicitações pendentes
+                                </Text>
+
+                                <Text style={layout.texto}>
+                                    {
+                                        consulta.dados.itens.filter(
+                                            (item) => item.data === hoje() && item.status === 'CONFIRMADO',
+                                        ).length
+                                    }{' '}
+                                    confirmados para hoje
+                                </Text>
+
+                                <Text style={layout.texto}>
+                                    {
+                                        consulta.dados.itens.filter(
+                                            (item) =>
+                                                item.status === 'CONCLUIDO' &&
+                                                item.data >= somarDias(hoje(), -6) &&
+                                                item.data <= hoje(),
+                                        ).length
+                                    }{' '}
+                                    concluídos nos últimos 7 dias
+                                </Text>
+
+                                <Botao
+                                    titulo="Ver solicitações"
+                                    icone="list-outline"
+                                    onPress={() => router.push('/prestador/solicitacoes')}
+                                />
+                            </Card>
+
+                            <Card>
+                                <Text style={layout.subtitulo}>Reputação da oficina</Text>
+
+                                <Text style={layout.texto}>
+                                    {consulta.dados.resumo?.mediaGeral?.toFixed(1) ?? 'Sem notas'} ·{' '}
+                                    {consulta.dados.resumo?.quantidade ?? 0} avaliação(ões)
+                                </Text>
+
+                                <Botao
+                                    titulo="Ver avaliações"
+                                    icone="star-outline"
+                                    variante="contorno"
+                                    onPress={() => router.push('/prestador/avaliacoes')}
+                                />
+
+                                <Botao
+                                    titulo="Histórico de atendimentos"
+                                    icone="time-outline"
+                                    variante="contorno"
+                                    onPress={() => router.push('/prestador/historico')}
+                                />
+                            </Card>
+                        </>
+                    ) : (
+                        <>
+                            <Card>
+                                <Text style={layout.subtitulo}>Seus veículos</Text>
+
+                                <Text style={layout.texto}>
+                                    {consulta.dados.veiculos.length} veículo(s) cadastrados
+                                </Text>
+
+                                {consulta.dados.veiculos.slice(-3).map((item) => (
+                                    <Text key={item.id} style={layout.texto}>
+                                        {item.marca} {item.modelo} · {item.ano}
+                                    </Text>
+                                ))}
+
+                                <Botao
+                                    titulo="Gerenciar veículos"
+                                    icone="car-outline"
+                                    variante="contorno"
+                                    onPress={() => router.push('/cliente/veiculos')}
+                                />
+                            </Card>
+
+                            <View style={layout.lista}>
+                                <Text style={layout.subtitulo}>Últimas oficinas visitadas</Text>
+
+                                {!consulta.dados.oficinas.length && (
+                                    <Text style={layout.discreto}>
+                                        Suas oficinas aparecerão aqui após os primeiros atendimentos
+                                        concluídos.
+                                    </Text>
+                                )}
+
+                                {consulta.dados.oficinas.map((item) => (
+                                    <CartaoOficina
+                                        key={item.id}
+                                        oficina={{
+                                            id: item.id,
+                                            nome: item.nome,
+                                            cidade: item.cidade,
+                                            uf: item.uf,
+                                            especialidades: item.especialidades.map(
+                                                (servico) => servico.nome,
+                                            ),
+                                        }}
+                                    />
+                                ))}
+
+                                <Botao
+                                    titulo="Buscar oficinas"
+                                    icone="search-outline"
+                                    variante="contorno"
+                                    onPress={() => router.push('/cliente/buscar')}
+                                />
+                            </View>
+                        </>
+                    )}
+
+                    <Card>
+                        <Text style={layout.subtitulo}>Próximos atendimentos</Text>
+
+                        {!proximos.length && <Text style={layout.discreto}>Nenhum atendimento futuro.</Text>}
+
+                        {proximos.slice(0, 3).map((item) => (
+                            <Botao
+                                key={item.id}
+                                titulo={`${dataBr(item.data)} às ${hora(item.horaInicio)} · ${item.status}`}
+                                icone="calendar-outline"
+                                variante="contorno"
+                                onPress={() =>
+                                    router.push({
+                                        pathname: prestador
+                                            ? '/prestador/solicitacao'
+                                            : '/cliente/agendamento',
+                                        params: { id: item.id },
+                                    })
+                                }
+                            />
+                        ))}
+                    </Card>
+
+                    <Botao
+                        titulo="Notificações"
+                        variante="contorno"
+                        icone="notifications-outline"
+                        onPress={() =>
+                            router.push(prestador ? '/prestador/notificacoes' : '/cliente/notificacoes')
+                        }
+                    />
+                </View>
+            )}
+        </Tela>
+    );
 }
-
-const styles = StyleSheet.create({
-  cabecalho: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
-  saudacao: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  ola: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  stats: { flexDirection: 'row', gap: 12, marginBottom: 6 },
-  stat: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 16, alignItems: 'center' },
-  statN: { fontSize: 26, fontWeight: '700', color: colors.primary },
-  statT: { fontSize: 11, color: colors.muted },
-  secao: { fontSize: 12, fontWeight: '600', color: colors.ink, marginTop: 16, marginBottom: 8 },
-  nome: { fontSize: 13, fontWeight: '600', color: colors.ink },
-  info: { fontSize: 11, color: colors.muted, marginTop: 3 },
-  badge: { alignSelf: 'flex-start', backgroundColor: colors.successBg, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, marginTop: 8 },
-  badgeT: { fontSize: 10, fontWeight: '600', color: colors.success },
-  foto: { height: 110, borderRadius: 8, backgroundColor: colors.soft, marginBottom: 10 },
-});
