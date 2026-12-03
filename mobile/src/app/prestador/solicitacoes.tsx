@@ -1,5 +1,5 @@
 import Screen from '../../screens/AgendamentosScreen';
 
 export default function Page() {
-  return <Screen prestador />;
+    return <Screen prestador />;
 }
