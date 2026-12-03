@@ -45,7 +45,7 @@ export async function approveAppointment(id: string): Promise<void> {
 /** `PATCH /api/v1/agendamentos/{id}/cancelar` — recusa uma solicitação ou cancela um agendamento confirmado. */
 export const declineAppointment = cancelAppointment;
 
-/** `PATCH /api/v1/agendamentos/{id}/concluir` — só o prestador, confirmado e a partir do horário de início. */
+/** `PATCH /api/v1/agendamentos/{id}/concluir` — só o prestador responsável, confirmado e sem restrição de horário. */
 export async function completeAppointment(id: string): Promise<void> {
   await changeAppointment(id, "concluir");
 }

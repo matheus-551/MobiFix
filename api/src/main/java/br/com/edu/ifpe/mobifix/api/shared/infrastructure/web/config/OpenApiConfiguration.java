@@ -470,7 +470,7 @@ public class OpenApiConfiguration {
                     + " somente prestador, PENDENTE antes do início. Cancelamento: cliente ou"
                     + " prestador envolvido, PENDENTE ou CONFIRMADO antes do início; libera vaga e"
                     + " permite nova reserva do veículo, preservando histórico. Conclusão: somente"
-                    + " prestador, CONFIRMADO a partir do início. Horário no fuso"
+                    + " prestador, CONFIRMADO independentemente do horário. Datas no fuso"
                     + " America/Sao_Paulo. Confirmar, cancelar e concluir são PATCH sem corpo e"
                     + " registram responsável e instante. Repetições e transições inválidas"
                     + " retornam 409; prazo inválido retorna 422; ação de prestador por cliente"
