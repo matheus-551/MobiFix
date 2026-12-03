@@ -1,121 +1,249 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
-import Campo from '../components/Campo';
-import CartaoPrestador from '../components/CartaoPrestador';
-import FiltroChips from '../components/FiltroChips';
-import Logo from '../components/Logo';
+import { useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+
 import Tela from '../components/Tela';
-import { buscarCatalogos } from '../services/catalogoService';
-import { mensagemErro } from '../services/authService';
-import { ItemCatalogo } from '../services/contratos';
+import SelectCampo from '../components/SelectCampo';
+import { UFS } from '../constants/catalogo';
+import Campo from '../components/Campo';
 import Botao from '../components/Botao';
-import { buscarPrestadores, Prestador } from '../services/prestadorService';
-import { colors } from '../theme/colors';
+import CartaoOficina from '../components/CartaoOficina';
+import EstadoConsulta from '../components/EstadoConsulta';
+import SelecaoCatalogo from '../components/SelecaoCatalogo';
+import { ErroLocalizacao, localizarCidade } from '../services/localizacaoService';
+import { useConsulta } from '../hooks/useConsulta';
+import { buscarCatalogos } from '../services/catalogoService';
+import { buscarPrestadores } from '../services/prestadorService';
+import { notasPrestadores } from '../services/avaliacaoService';
+import { layout } from '../theme/layout';
 
-const PASSOS = [
-  { n: '01', t: 'Busque' },
-  { n: '02', t: 'Compare' },
-  { n: '03', t: 'Agende' },
-];
-
-const normalizar = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-// Tela "03-inicio" do Figma + busca por veículo e especialidade (US-09).
 export default function BuscarScreen() {
-  const [todos, setTodos] = useState<Prestador[]>([]);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState('');
-  const [busca, setBusca] = useState('');
-  const [veiculo, setVeiculo] = useState<string | null>(null);
-  const [especialidade, setEspecialidade] = useState<string | null>(null);
+    const emLocalizacao = useRef(false);
 
-  const [catalogos, setCatalogos] = useState<{ tiposVeiculo: ItemCatalogo[]; especialidades: ItemCatalogo[] } | null>(null);
-  const [pagina, setPagina] = useState(0);
-  const [totalPaginas, setTotalPaginas] = useState(0);
-  const [tentativa, setTentativa] = useState(0);
-  useEffect(() => {
-    if (!catalogos) return;
-    let ativo = true;
-    buscarPrestadores({ page: pagina, tipoVeiculoId: catalogos.tiposVeiculo.find(item => item.nome === veiculo)?.id,
-      especialidadeId: catalogos.especialidades.find(item => item.nome === especialidade)?.id })
-      .then(resposta => {
-        if (!ativo) return;
-        setTodos(anterior => pagina === 0 ? resposta.content : [...anterior, ...resposta.content.filter(item => !anterior.some(p => p.id === item.id))]);
-        setTotalPaginas(resposta.totalPages);
-      }).catch(e => { if (ativo) setErro(mensagemErro(e)); })
-      .finally(() => { if (ativo) setCarregando(false); });
-    return () => { ativo = false; };
-  }, [pagina, veiculo, especialidade, catalogos, tentativa]);
-  useEffect(() => {
-    let ativo = true;
-    buscarCatalogos().then(dados => { if (ativo) setCatalogos(dados); })
-      .catch(e => { if (ativo) { setErro(mensagemErro(e)); setCarregando(false); } });
-    return () => { ativo = false; };
-  }, [tentativa]);
+    const [localizando, setLocalizando] = useState(false);
 
-  const lista = useMemo(() => {
-    const q = normalizar(busca.trim());
-    return todos
-      .filter((p) => !veiculo || p.tiposVeiculo.includes(veiculo))
-      .filter((p) => !especialidade || p.especialidades.includes(especialidade))
-      .filter((p) => !q || normalizar([p.nomeExibicao, p.cidade, ...p.especialidades].join(' ')).includes(q));
-  }, [todos, busca, veiculo, especialidade]);
+    const [erroLocal, setErroLocal] = useState('');
 
-  return (
-    <Tela edges={['top']}>
-      <Logo tamanho={64} />
-      <Text style={styles.titulo}>Encontre os melhores profissionais automotivos</Text>
-      <Campo placeholder="Filtrar os profissionais carregados" value={busca} onChangeText={setBusca} returnKeyType="search" />
+    const [cidade, setCidade] = useState('');
 
-      <View style={styles.passos}>
-        {PASSOS.map((p) => (
-          <View key={p.n} style={styles.passo}>
-            <Text style={styles.passoN}>{p.n}</Text>
-            <Text style={styles.passoT}>{p.t}</Text>
-          </View>
-        ))}
-      </View>
+    const [uf, setUf] = useState('');
 
-      <Text style={styles.rotulo}>Tipo de veículo</Text>
-      <FiltroChips opcoes={(catalogos?.tiposVeiculo ?? []).map(item => item.nome)} valor={veiculo} onChange={valor => { setCarregando(true); setErro(''); setPagina(0); setTodos([]); setVeiculo(valor); }} />
-      <Text style={styles.rotulo}>Especialidade</Text>
-      <FiltroChips opcoes={(catalogos?.especialidades ?? []).map(item => item.nome)} valor={especialidade} onChange={valor => { setCarregando(true); setErro(''); setPagina(0); setTodos([]); setEspecialidade(valor); }} />
+    const [local, setLocal] = useState({ cidade: '', uf: '' });
 
-      <Text style={styles.secao}>
-        {carregando ? 'Carregando…' : `${lista.length} ${lista.length === 1 ? 'profissional carregado' : 'profissionais carregados'}`}
-      </Text>
+    const [pagina, setPagina] = useState(0);
 
-      {carregando && <ActivityIndicator color={colors.primary} style={{ marginTop: 12 }} />}
-      {erro !== '' && <><Text style={styles.erro}>{erro}</Text><Botao titulo="Tentar novamente" onPress={() => { setCarregando(true); setErro(''); setCatalogos(null); setTentativa(t => t + 1); }} /></>}
+    const [tipo, setTipo] = useState<number[]>([]);
 
-      <View style={{ gap: 12 }}>
-        {lista.map((p) => (
-          <CartaoPrestador
-            key={p.id}
-            prestador={p}
-            onPress={() => Alert.alert(p.nomeExibicao, 'O perfil completo e o pedido de agendamento serão a próxima etapa.')}
-          />
-        ))}
-      </View>
+    const [servico, setServico] = useState<number[]>([]);
 
-      {!carregando && erro === '' && lista.length === 0 && (
-        <Text style={styles.vazio}>
-          Nenhum profissional encontrado nesta lista. Tente outro filtro ou carregue mais resultados, se disponíveis.
-        </Text>
-      )}
-      {erro === '' && pagina + 1 < totalPaginas && <Botao titulo="Carregar mais" carregando={carregando} onPress={() => { setCarregando(true); setErro(''); setPagina(p => p + 1); }} />}
-    </Tela>
-  );
+    const [busca, setBusca] = useState('');
+
+    const catalogos = useConsulta(buscarCatalogos, 'catalogos');
+
+    const consulta = useConsulta(async () => {
+        const prestadores = await buscarPrestadores({
+            page: pagina,
+            cidade: local.cidade || undefined,
+            uf: local.uf || undefined,
+            tipoVeiculoId: tipo[0],
+            especialidadeId: servico[0],
+        });
+
+        return {
+            prestadores,
+            notas: await notasPrestadores(prestadores.content.map((item) => item.id)),
+        };
+    }, `busca:${pagina}:${tipo}:${servico}:${local.cidade}:${local.uf}`);
+
+    const lista =
+        consulta.dados?.prestadores.content.filter((item) =>
+            `${item.nomeExibicao} ${item.cidade} ${item.especialidades.join(' ')}`
+                .toLocaleLowerCase('pt-BR')
+                .includes(busca.trim().toLocaleLowerCase('pt-BR')),
+        ) ?? [];
+
+    async function usarLocalizacao() {
+        if (emLocalizacao.current) return;
+
+        emLocalizacao.current = true;
+        setLocalizando(true);
+        setErroLocal('');
+
+        try {
+            const resultado = await localizarCidade();
+
+            setCidade(resultado.cidade);
+            setUf(resultado.uf);
+            setLocal(resultado);
+            setPagina(0);
+        } catch (erro) {
+            setErroLocal(
+                erro instanceof ErroLocalizacao ? erro.message : 'Não foi possível identificar sua cidade.',
+            );
+        } finally {
+            emLocalizacao.current = false;
+            setLocalizando(false);
+        }
+    }
+
+    return (
+        <Tela edges={[]}>
+            <Text style={layout.titulo}>Encontre uma oficina</Text>
+
+            <Campo placeholder="Filtrar os resultados desta página" value={busca} onChangeText={setBusca} />
+
+            <Campo
+                placeholder="Cidade de atendimento"
+                value={cidade}
+                onChangeText={setCidade}
+                maxLength={100}
+                editable={!localizando}
+            />
+
+            <SelectCampo
+                placeholder="UF de atendimento"
+                desabilitado={localizando}
+                valor={uf || 'Todas'}
+                opcoes={['Todas', ...UFS]}
+                onChange={(valor) => setUf(valor === 'Todas' ? '' : valor)}
+            />
+
+            <View style={layout.acoes}>
+                <Botao
+                    titulo="Buscar nesta região"
+                    compacto
+                    icone="search-outline"
+                    variante="contorno"
+                    desabilitado={localizando}
+                    onPress={() => {
+                        setLocal({ cidade: cidade.trim(), uf });
+                        setPagina(0);
+                        setErroLocal('');
+                    }}
+                />
+
+                <Botao
+                    titulo="Usar minha localização"
+                    compacto
+                    icone="locate-outline"
+                    variante="texto"
+                    carregando={localizando}
+                    onPress={() => void usarLocalizacao()}
+                />
+            </View>
+
+            {erroLocal !== '' && (
+                <Text accessibilityRole="alert" style={layout.erro}>
+                    {erroLocal}
+                </Text>
+            )}
+
+            {(local.cidade || local.uf) && (
+                <View style={layout.acoes}>
+                    <Text style={layout.discreto}>
+                        Buscando em {[local.cidade, local.uf].filter(Boolean).join(' / ')}
+                    </Text>
+
+                    <Botao
+                        titulo="Limpar região"
+                        variante="texto"
+                        compacto
+                        desabilitado={localizando}
+                        onPress={() => {
+                            setCidade('');
+                            setUf('');
+                            setLocal({ cidade: '', uf: '' });
+                            setPagina(0);
+                            setErroLocal('');
+                        }}
+                    />
+                </View>
+            )}
+
+            <EstadoConsulta
+                carregando={catalogos.carregando}
+                erro={catalogos.erro}
+                tentar={catalogos.recarregar}
+            />
+
+            {catalogos.dados && (
+                <>
+                    <SelecaoCatalogo
+                        titulo="Tipo de veículo"
+                        veiculos
+                        unica
+                        itens={catalogos.dados.tiposVeiculo}
+                        valores={tipo}
+                        alterar={(ids) => {
+                            setTipo(ids);
+                            setPagina(0);
+                        }}
+                    />
+
+                    <SelecaoCatalogo
+                        titulo="Serviço"
+                        unica
+                        itens={catalogos.dados.especialidades}
+                        valores={servico}
+                        alterar={(ids) => {
+                            setServico(ids);
+                            setPagina(0);
+                        }}
+                    />
+                </>
+            )}
+
+            <EstadoConsulta
+                carregando={consulta.carregando}
+                erro={consulta.erro}
+                tentar={consulta.recarregar}
+            />
+
+            <View style={layout.lista}>
+                {lista.map((item) => (
+                    <CartaoOficina
+                        key={item.id}
+                        oficina={{
+                            id: item.id,
+                            nome: item.nomeExibicao,
+                            cidade: item.cidade,
+                            uf: item.uf,
+                            especialidades: item.especialidades,
+                        }}
+                        nota={consulta.dados?.notas[item.id]}
+                    />
+                ))}
+            </View>
+
+            {consulta.dados && (
+                <>
+                    <Text style={layout.discreto}>
+                        {consulta.dados.prestadores.totalElements} profissional(is) encontrados. Página{' '}
+                        {pagina + 1}.
+                    </Text>
+
+                    {!lista.length && (
+                        <Text style={layout.texto}>Nenhum profissional encontrado nesta página.</Text>
+                    )}
+
+                    <View style={layout.acoes}>
+                        <Botao
+                            compacto
+                            titulo="Anterior"
+                            variante="contorno"
+                            desabilitado={pagina === 0}
+                            onPress={() => setPagina((valor) => valor - 1)}
+                        />
+
+                        <Botao
+                            compacto
+                            titulo="Próxima"
+                            variante="contorno"
+                            desabilitado={pagina + 1 >= consulta.dados.prestadores.totalPages}
+                            onPress={() => setPagina((valor) => valor + 1)}
+                        />
+                    </View>
+                </>
+            )}
+        </Tela>
+    );
 }
-
-const styles = StyleSheet.create({
-  titulo: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center', marginVertical: 14, lineHeight: 26 },
-  passos: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  passo: { flex: 1, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingVertical: 10, alignItems: 'center' },
-  passoN: { fontSize: 18, fontWeight: '700', color: colors.primary },
-  passoT: { fontSize: 11, color: colors.muted, marginTop: 2 },
-  rotulo: { fontSize: 12, color: colors.muted, marginTop: 8, marginBottom: 6 },
-  secao: { fontSize: 12, fontWeight: '600', color: colors.ink, marginTop: 18, marginBottom: 10 },
-  erro: { color: colors.error, fontSize: 12, textAlign: 'center', marginTop: 8 },
-  vazio: { fontSize: 12, color: colors.muted, textAlign: 'center', marginTop: 12, lineHeight: 18 },
-});

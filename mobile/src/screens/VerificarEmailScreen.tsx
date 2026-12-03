@@ -1,88 +1,152 @@
-import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+
+import { ErroApi } from '../services/api';
+import {
+    confirmarCodigo,
+    mensagemErro,
+    reenviarVerificacao,
+    situacaoVerificacao,
+    type SituacaoVerificacao,
+} from '../services/authService';
 import Botao from '../components/Botao';
-import Logo from '../components/Logo';
+import BotaoSair from '../components/BotaoSair';
+import Campo from '../components/Campo';
 import Tela from '../components/Tela';
-import { atualizarVerificacao, mensagemErro, reenviarVerificacao, sair } from '../services/authService';
 import { colors } from '../theme/colors';
 
-const ESPERA_SEGUNDOS = 60;
+export default function VerificarEmailScreen({
+    email,
+    onVerificado,
+}: {
+    email: string;
+    onVerificado: () => void | Promise<void>;
+}) {
+    const [codigo, setCodigo] = useState('');
 
-type Props = { email: string; onVerificado: () => void };
+    const [situacao, setSituacao] = useState<SituacaoVerificacao | null>(null);
 
-export default function VerificarEmailScreen({ email, onVerificado }: Props) {
-  const [espera, setEspera] = useState(0);
-  const [msg, setMsg] = useState('');
-  const [erro, setErro] = useState('');
-  const [verificando, setVerificando] = useState(false);
+    const [aviso, setAviso] = useState('');
 
-  useEffect(() => {
-    if (espera <= 0) return;
-    const t = setTimeout(() => setEspera((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [espera]);
+    const [erro, setErro] = useState('');
 
-  async function jaVerifiquei() {
-    setErro('');
-    setMsg('');
-    setVerificando(true);
-    try {
-      const ok = await atualizarVerificacao();
-      if (ok) onVerificado();
-      else setErro('Ainda não encontramos a confirmação. Abra o link enviado ao seu e-mail e tente de novo.');
-    } catch (e) {
-      setErro(mensagemErro(e));
-    } finally {
-      setVerificando(false);
+    const [ocupado, setOcupado] = useState(false);
+
+    const [agora, setAgora] = useState(() => Date.now());
+
+    const [liberarEm, setLiberarEm] = useState(0);
+
+    const espera = Math.max(
+        0,
+        Math.ceil((Math.max(liberarEm, Date.parse(situacao?.reenviarEm ?? '') || 0) - agora) / 1000),
+    );
+
+    useEffect(() => {
+        let ativo = true;
+
+        void situacaoVerificacao()
+            .then((valor) => {
+                if (ativo) {
+                    setSituacao(valor);
+
+                    if (valor.verificado)
+                        void Promise.resolve(onVerificado()).catch((falha) => {
+                            if (ativo) setErro(mensagemErro(falha));
+                        });
+                }
+            })
+            .catch((falha) => {
+                if (ativo) setErro(mensagemErro(falha));
+            });
+
+        const timer = setInterval(() => setAgora(Date.now()), 1000);
+
+        return () => {
+            ativo = false;
+            clearInterval(timer);
+        };
+    }, [email, onVerificado]);
+
+    async function executar(confirmar: boolean) {
+        if (ocupado) return;
+        setOcupado(true);
+        setErro('');
+        setAviso('');
+
+        try {
+            if (confirmar) {
+                await confirmarCodigo(codigo);
+                await onVerificado();
+            } else {
+                const resposta = await reenviarVerificacao();
+
+                setSituacao(resposta);
+                setCodigo('');
+                setAviso('Código enviado. Confira também a caixa de spam.');
+
+                if (resposta.verificado) await onVerificado();
+            }
+        } catch (falha) {
+            if (falha instanceof ErroApi && falha.aguardarSegundos)
+                setLiberarEm(Date.now() + falha.aguardarSegundos * 1000);
+            setErro(mensagemErro(falha));
+        } finally {
+            setOcupado(false);
+            setAgora(Date.now());
+        }
     }
-  }
 
-  async function reenviar() {
-    setErro('');
-    setMsg('');
-    try {
-      await reenviarVerificacao();
-      setMsg('Enviamos um novo e-mail de verificação.');
-      setEspera(ESPERA_SEGUNDOS);
-    } catch (e) {
-      setErro(mensagemErro(e));
-    }
-  }
+    return (
+        <Tela centralizar>
+            <Text style={{ fontSize: 24, fontWeight: '700', color: colors.ink }}>Verifique seu e-mail</Text>
 
-  return (
-    <Tela centralizar>
-      <Logo tamanho={72} />
-      <Text style={styles.titulo}>Verifique seu e-mail</Text>
-      <Text style={styles.texto}>
-        Enviamos um link de confirmação para{'\n'}
-        <Text style={{ fontWeight: '700', color: colors.ink }}>{email}</Text>
-        {'\n'}Abra o e-mail e toque no link para ativar sua conta. Se não encontrar, olhe a caixa de spam.
-      </Text>
+            <Text style={{ color: colors.muted, marginVertical: 18 }}>
+                Digite o código de seis dígitos enviado para {email}. Ele vale por 10 minutos.
+            </Text>
 
-      {msg !== '' && <Text style={styles.ok}>{msg}</Text>}
-      {erro !== '' && <Text style={styles.erro}>{erro}</Text>}
+            <Campo
+                placeholder="Código de verificação"
+                accessibilityLabel="Código de verificação"
+                value={codigo}
+                onChangeText={(valor) => setCodigo(valor.replace(/\D/g, '').slice(0, 6))}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                maxLength={6}
+                editable={!ocupado}
+            />
 
-      <View style={{ marginTop: 8 }}>
-        <Botao titulo="Já verifiquei" onPress={jaVerifiquei} carregando={verificando} />
-        <Botao
-          titulo={espera > 0 ? `Reenviar e-mail (${espera}s)` : 'Reenviar e-mail'}
-          variante="contorno"
-          desabilitado={espera > 0}
-          onPress={reenviar}
-        />
-      </View>
+            {erro ? (
+                <Text accessibilityRole="alert" style={{ color: colors.error }}>
+                    {erro}
+                </Text>
+            ) : null}
 
-      <Text style={styles.sair} onPress={sair}>
-        Usar outra conta
-      </Text>
-    </Tela>
-  );
+            {aviso ? (
+                <Text accessibilityLiveRegion="polite" style={{ color: colors.success }}>
+                    {aviso}
+                </Text>
+            ) : null}
+
+            <Botao
+                titulo="Confirmar e-mail"
+                onPress={() => {
+                    void executar(true);
+                }}
+                carregando={ocupado}
+                desabilitado={codigo.length !== 6}
+            />
+
+            <Botao
+                titulo={espera ? `Reenviar código (${espera}s)` : 'Enviar código'}
+                variante="contorno"
+                onPress={() => {
+                    void executar(false);
+                }}
+                desabilitado={ocupado || espera > 0}
+            />
+
+            <BotaoSair titulo="Sair / usar outra conta" desabilitado={ocupado} />
+        </Tela>
+    );
 }
-
-const styles = StyleSheet.create({
-  titulo: { fontSize: 20, fontWeight: '700', color: colors.ink, textAlign: 'center', marginTop: 16 },
-  texto: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 10, lineHeight: 20 },
-  ok: { color: colors.success, fontSize: 12, textAlign: 'center', marginTop: 12 },
-  erro: { color: colors.error, fontSize: 12, textAlign: 'center', marginTop: 12 },
-  sair: { color: colors.primary, textAlign: 'center', marginTop: 24, fontSize: 12, fontWeight: '500' },
-});
