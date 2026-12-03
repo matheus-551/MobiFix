@@ -96,7 +96,7 @@ function ClientSignupForm({ onHold }: { onHold: (hold: boolean) => void }) {
     setErrors((current) => ({ ...current, [key]: undefined }));
   }
 
-  /** Valida o formulário, cria a conta no Firebase Authentication e (se a verificação estiver ativa) envia o link. */
+  /** Valida o formulário, cria a conta no Firebase Authentication e (se a verificação estiver ativa) envia o código de verificação. */
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (loading) return;

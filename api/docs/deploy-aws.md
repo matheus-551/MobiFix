@@ -188,3 +188,27 @@ Para backup, exporte com `pg_dump` antes de mudancas de schema e transfira a cop
 - [Firebase Admin e credenciais](https://firebase.google.com/docs/admin/setup)
 - [GitHub Actions: filtros de branches e caminhos](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
 - [OIDC do GitHub com AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
+
+
+## Atualização para código de verificação por e-mail
+
+Antes de publicar esta versão do web, configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` e `VERIFICATION_CODE_SECRET` em `/etc/mobifix/api.env`. O modelo `deploy/aws/api.env.example` contém os nomes. Para Gmail, use `smtp.gmail.com`, porta 587, o mesmo endereço em usuário/remetente e uma senha de aplicativo da conta com verificação em duas etapas. O segredo deve ser aleatório, ter pelo menos 32 caracteres e continuar o mesmo nos reinícios. Gere-o com `openssl rand -hex 32` e transfira o valor diretamente para o arquivo privado; não o envie pelo chat ou pelo GitHub.
+
+Se a instância já estava instalada, atualize o verificador de configuração. No Git Bash do computador, a partir da raiz do monorepo, com o IP atual e sua chave administrativa:
+
+```bash
+scp -i /d/IFPE/Periodo-4/pp1/mobifix-certif.pem api/deploy/aws/check-config.sh ec2-user@IP_ATUAL_DA_EC2:~/mobifix-check-config.sh
+```
+
+Na sessão SSH da EC2:
+
+```bash
+sudo install -o root -g root -m 0755 ~/mobifix-check-config.sh /usr/local/lib/mobifix/check-config.sh
+sudo chmod 600 /etc/mobifix/api.env
+sudo systemctl restart mobifix-api
+sudo systemctl status mobifix-api --no-pager
+```
+
+Configure as variáveis antes de reiniciar, pois o novo script exige SMTP e segredo válidos. Não substitua o arquivo privado inteiro pelo modelo: preserve banco, Firebase e CORS existentes. Não há credenciais de SMTP na Vercel nem no workflow. O JSON Firebase continua no local atual. O SMTP é uma conexão de saída; não abra portas públicas adicionais.
+
+Publique a API antes do web. Após a publicação, cadastre uma conta de teste e confirme o código recebido. Sessões de login já mais antigas que cinco horas serão encerradas e precisarão de novo login. A estrutura da nova tabela é criada pelo Hibernate; não são inseridos códigos fictícios ou enviados e-mails durante a inicialização.

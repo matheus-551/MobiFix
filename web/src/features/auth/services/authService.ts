@@ -4,7 +4,6 @@ import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   reauthenticateWithCredential,
-  sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
@@ -12,6 +11,7 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
+import { apiRequest } from "@/shared/lib/api/http";
 import { getFirebaseAuth } from "@/shared/lib/firebase/client";
 import { EMAIL_VERIFICATION_ENABLED } from "@/shared/config/features";
 import { getErrorCode } from "@/shared/utils/firebaseErrors";
@@ -56,7 +56,6 @@ function actionSettings() {
   return { url: `${window.location.origin}${routes.login}` };
 }
 
-export const verificationKey = (uid: string) => `verify:${uid}`;
 const resetKey = (email: string) => `reset:${email.trim().toLowerCase()}`;
 
 export async function signIn(
@@ -80,32 +79,32 @@ export async function signOutUser(): Promise<void> {
   await signOut(getFirebaseAuth());
 }
 
-async function sendVerificationLink(user: User): Promise<void> {
-  try {
-    await sendEmailVerification(user, actionSettings());
-  } catch (error) {
-    if (!isContinueUrlError(getErrorCode(error))) throw error;
-    await sendEmailVerification(user);
-  }
+export interface VerificationStatus {
+  verificado: boolean;
+  expiraEm: string | null;
+  reenviarEm: string | null;
+}
+
+export function getVerificationStatus(): Promise<VerificationStatus> {
+  return apiRequest("/autenticacao/email/codigo");
 }
 
 export async function dispatchVerificationEmail(user: User): Promise<boolean> {
+  if (getFirebaseAuth().currentUser?.uid !== user.uid) return false;
   try {
-    await sendVerificationLink(user);
-    markSent(verificationKey(user.uid));
+    await resendVerificationEmail();
     return true;
   } catch {
     return false;
   }
 }
 
-export async function resendVerificationEmail(): Promise<void> {
-  const user = getFirebaseAuth().currentUser;
-  if (!user) throw new Error("Sessão não encontrada.");
-  const decision = checkResend(verificationKey(user.uid));
-  if (!decision.allowed) throw new ResendBlockedError(describeBlock(decision), decision.waitSeconds);
-  await sendVerificationLink(user);
-  markSent(verificationKey(user.uid));
+export function resendVerificationEmail(): Promise<VerificationStatus> {
+  return apiRequest("/autenticacao/email/codigo", { method: "POST" });
+}
+
+export function confirmVerificationCode(codigo: string): Promise<{ verificado: boolean }> {
+  return apiRequest("/autenticacao/email/confirmar", { method: "POST", body: { codigo } });
 }
 
 export async function refreshEmailVerification(): Promise<boolean> {

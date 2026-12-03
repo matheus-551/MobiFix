@@ -1,3 +1,4 @@
+import { checkSession, expireSession, SessionExpiredError } from "@/shared/lib/firebase/session";
 import { getFirebaseAuth } from "@/shared/lib/firebase/client";
 import { getErrorMessage } from "@/shared/utils/firebaseErrors";
 import { createTimeoutSignal, withTimeout } from "@/shared/utils/timeout";
@@ -81,7 +82,13 @@ async function toApiError(response: Response): Promise<ApiError> {
   } catch {
     /* corpo vazio ou não JSON: mantém a mensagem padrão */
   }
-  return new ApiError(response.status, message, fieldErrors);
+  const seconds = Number(response.headers.get("Retry-After"));
+  return new ApiError(
+    response.status,
+    message,
+    fieldErrors,
+    Number.isFinite(seconds) && seconds > 0 ? seconds : 0,
+  );
 }
 
 /** ID Token do usuário logado (o SDK renova sozinho quando está perto de expirar). `null` sem sessão. */
@@ -91,11 +98,15 @@ async function getIdToken(forceRefresh: boolean): Promise<string | null> {
     return await withTimeout(
       (async () => {
         await auth.authStateReady();
-        return (await auth.currentUser?.getIdToken(forceRefresh)) ?? null;
+        const user = auth.currentUser;
+        if (!user) return null;
+        await checkSession(user);
+        return user.getIdToken(forceRefresh);
       })(),
       TOKEN_TIMEOUT_MS,
     );
-  } catch {
+  } catch (error) {
+    if (error instanceof SessionExpiredError) throw error;
     return null;
   }
 }
@@ -130,12 +141,17 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         if (fresh) response = await send(fresh);
       }
     } catch (error) {
+      if (error instanceof SessionExpiredError) throw new ApiError(401, error.message);
       if (timeout.timedOut) throw new ApiError(0, TIMEOUT_MESSAGE);
       if (error instanceof DOMException && error.name === "AbortError") throw error;
       throw new ApiError(0, "Não foi possível conectar à API. Verifique se o servidor está em execução.");
     }
 
     if (response.status === 401) {
+      if (!isPublic) {
+        const uid = getFirebaseAuth().currentUser?.uid;
+        if (uid) await expireSession(uid);
+      }
       throw new ApiError(401, "Sua sessão expirou. Entre novamente para continuar.");
     }
     if (!response.ok) throw await toApiError(response);

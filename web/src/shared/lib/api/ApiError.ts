@@ -7,7 +7,12 @@ export class ApiError extends Error {
   readonly status: number;
   readonly fieldErrors: { field: string; message: string }[];
 
-  constructor(status: number, message: string, fieldErrors: { field: string; message: string }[] = []) {
+  constructor(
+    status: number,
+    message: string,
+    fieldErrors: { field: string; message: string }[] = [],
+    public readonly retryAfterSeconds = 0,
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;

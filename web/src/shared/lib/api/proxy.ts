@@ -25,7 +25,7 @@ export async function proxyApiRequest(request: Request, path: string[]): Promise
     });
 
     const responseHeaders = new Headers({ "Cache-Control": "no-store" });
-    for (const name of ["content-type", "location", "www-authenticate"]) {
+    for (const name of ["content-type", "location", "www-authenticate", "retry-after"]) {
       const value = upstream.headers.get(name);
       if (value) responseHeaders.set(name, value);
     }
