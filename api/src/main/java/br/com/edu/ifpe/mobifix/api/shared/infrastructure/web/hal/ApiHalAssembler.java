@@ -216,7 +216,7 @@ public class ApiHalAssembler {
             model.add(link(path + "/confirmar", "confirmar"));
         }
 
-        if (prestador && !futuro && confirmado) {
+        if (prestador && confirmado) {
             model.add(link(path + "/concluir", "concluir"));
         }
 

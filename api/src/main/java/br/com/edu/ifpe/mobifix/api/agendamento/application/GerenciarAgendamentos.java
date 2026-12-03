@@ -154,11 +154,6 @@ public class GerenciarAgendamentos implements Agendamentos {
                 LocalDateTime.of(atual.data(), atual.horaInicio())
                         .isAfter(LocalDateTime.now(clock));
 
-        if (destino == StatusAgendamento.CONCLUIDO && futuro) {
-            throw new RegraAgendamentoException(
-                    "O agendamento só pode ser concluído a partir do horário de início.");
-        }
-
         if (destino != StatusAgendamento.CONCLUIDO && !futuro) {
             throw new RegraAgendamentoException(
                     "Confirmação e cancelamento são permitidos somente antes do horário de"

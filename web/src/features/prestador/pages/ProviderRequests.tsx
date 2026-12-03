@@ -3,6 +3,7 @@
 import { Modal } from "@/features/cliente/components/Modal";
 import { Button } from "@/shared/components/Button";
 import { useState } from "react";
+import { CircleCheck } from "lucide-react";
 import Link from "next/link";
 import { routes } from "@/routes";
 import { Alert } from "@/shared/components/Alert";
@@ -98,11 +99,11 @@ export default function ProviderRequests() {
         <div className="flex items-center justify-end gap-2">
           <button
             type="button"
-            disabled={busy || upcoming}
-            title={upcoming ? "Disponível a partir do horário de início" : undefined}
+            disabled={Boolean(busyId)}
             onClick={() => void run(item, () => completeAppointment(item.id), "Atendimento concluído.")}
-            className={`${ACTION} border-green-600 bg-green-600 text-white hover:bg-green-700`}
+            className={`${ACTION} inline-flex items-center gap-1.5 border-orange-500 bg-orange-500 text-white hover:border-orange-600 hover:bg-orange-600`}
           >
+            <CircleCheck aria-hidden className="h-4 w-4" />
             {busy ? "Aguarde..." : "Concluir"}
           </button>
           {upcoming && (
