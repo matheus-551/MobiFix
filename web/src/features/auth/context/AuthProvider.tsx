@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { onIdTokenChanged, type User } from "firebase/auth";
+import { checkSession, expireSession } from "@/shared/lib/firebase/session";
 import { getFirebaseAuth } from "@/shared/lib/firebase/client";
 import { getFriendlyError } from "@/shared/lib/api/http";
 import type { UserAccount } from "@/shared/types/domain";
@@ -47,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setState({ ...INITIAL, authReady: true, user, emailVerified: user.emailVerified });
       try {
+        await checkSession(user);
         const account = await getAccount();
         if (active && request === generation) {
           setState({
@@ -99,6 +101,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(ACCOUNT_CHANGED_EVENT, reloadAccount);
     };
   }, []);
+
+  useEffect(() => {
+    const user = state.user;
+    if (!user) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let deadline = 0;
+
+    const check = async () => {
+      try {
+        if (deadline > 0 && Date.now() >= deadline) {
+          await expireSession(user.uid);
+          return;
+        }
+        const expiresAt = await checkSession(user);
+        deadline = expiresAt;
+        if (active) {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(
+            () => void expireSession(user.uid).catch(() => void check()),
+            Math.max(1, expiresAt - Date.now()),
+          );
+        }
+      } catch {
+        if (active) {
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => void check(), 30_000);
+        }
+      }
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    void check();
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [state.user, state.status]);
 
   const refresh = useCallback(async () => {
     const verified = await refreshEmailVerification();

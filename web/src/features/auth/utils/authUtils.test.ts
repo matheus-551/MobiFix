@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, it } from "node:test";
+import { isSessionExpired, sessionExpiresAt, SESSION_DURATION_MS } from "../../../shared/utils/sessionPolicy";
 import { ApiError } from "../../../shared/lib/api/ApiError";
 import { isPublicApiRequest } from "../../../shared/lib/api/publicRoutes";
 import { parseBooleanFlag } from "../../../shared/utils/flags";
@@ -65,7 +66,10 @@ describe("parseAuthActionParams", () => {
       mode: "verifyEmail",
       oobCode: "abc",
     });
-    assert.equal(parseAuthActionParams(reader({ mode: "resetPassword", oobCode: "xyz" }))?.mode, "resetPassword");
+    assert.equal(
+      parseAuthActionParams(reader({ mode: "resetPassword", oobCode: "xyz" }))?.mode,
+      "resetPassword",
+    );
   });
 
   it("rejeita link incompleto, modo desconhecido e código gigante", () => {
@@ -78,8 +82,10 @@ describe("parseAuthActionParams", () => {
 
 describe("parseBooleanFlag (chave de verificação de e-mail)", () => {
   it("reconhece valores verdadeiros e falsos, sem diferenciar maiúsculas nem espaços", () => {
-    for (const value of ["true", "TRUE", " 1 ", "yes", "on", "sim"]) assert.equal(parseBooleanFlag(value, false), true, value);
-    for (const value of ["false", "False", "0", " no ", "off", "não", "nao"]) assert.equal(parseBooleanFlag(value, true), false, value);
+    for (const value of ["true", "TRUE", " 1 ", "yes", "on", "sim"])
+      assert.equal(parseBooleanFlag(value, false), true, value);
+    for (const value of ["false", "False", "0", " no ", "off", "não", "nao"])
+      assert.equal(parseBooleanFlag(value, true), false, value);
   });
 
   it("usa o padrão quando ausente, vazio ou irreconhecível", () => {
@@ -92,13 +98,25 @@ describe("parseBooleanFlag (chave de verificação de e-mail)", () => {
 
 describe("isPublicApiRequest (rotas sem token)", () => {
   it("considera públicas só as rotas GET liberadas pela API", () => {
-    for (const path of ["/tipos-veiculo", "/especialidades", "/prestadores", "/prestadores/12", "/prestadores/12/horarios"]) {
+    for (const path of [
+      "/tipos-veiculo",
+      "/especialidades",
+      "/prestadores",
+      "/prestadores/12",
+      "/prestadores/12/horarios",
+    ]) {
       assert.equal(isPublicApiRequest("GET", path), true, path);
     }
   });
 
   it("mantém protegidas as rotas do usuário logado e os métodos de escrita", () => {
-    for (const path of ["/usuarios/me", "/veiculos/me", "/prestadores/me", "/prestadores/me/perfil", "/prestadores/me/horarios"]) {
+    for (const path of [
+      "/usuarios/me",
+      "/veiculos/me",
+      "/prestadores/me",
+      "/prestadores/me/perfil",
+      "/prestadores/me/horarios",
+    ]) {
       assert.equal(isPublicApiRequest("GET", path), false, path);
     }
     assert.equal(isPublicApiRequest("POST", "/usuarios"), false);
@@ -173,7 +191,6 @@ describe("limites de tempo (login/API sem resposta)", () => {
   });
 });
 
-
 describe("proteção de rotas (chave central)", () => {
   it("fica ATIVADA por padrão (variável ausente, vazia ou irreconhecível)", () => {
     assert.equal(resolveRouteProtection(undefined, "development"), true);
@@ -210,13 +227,28 @@ describe("URL de retorno recusada pelo Firebase", () => {
 });
 
 describe("sincronização do usuário na API (mesma regra do mobile)", () => {
-  const CREATE = { nome: " Maria ", sobrenome: " Silva ", email: "maria@exemplo.com", telefone: "(81) 99999-8888", uf: "PE" };
-  const USER = { id: "u1", nome: "Maria", sobrenome: "Silva", email: "maria@exemplo.com", telefone: "81999998888", uf: "PE", tipo: "CLIENTE", ativo: true };
+  const CREATE = {
+    nome: " Maria ",
+    sobrenome: " Silva ",
+    email: "maria@exemplo.com",
+    telefone: "(81) 99999-8888",
+    uf: "PE",
+  };
+  const USER = {
+    id: "u1",
+    nome: "Maria",
+    sobrenome: "Silva",
+    email: "maria@exemplo.com",
+    telefone: "81999998888",
+    uf: "PE",
+    tipo: "CLIENTE",
+    ativo: true,
+  };
 
   /** Requisição falsa: registra as chamadas e responde conforme o roteiro. */
   function fakeApi(script: Record<string, unknown[]>) {
     const calls: { path: string; method: string; body?: unknown }[] = [];
-    const request: ApiCall = async <T,>(path: string, options?: { method?: "POST"; body?: unknown }) => {
+    const request: ApiCall = async <T>(path: string, options?: { method?: "POST"; body?: unknown }) => {
       const method = options?.method ?? "GET";
       calls.push({ path, method, body: options?.body });
       const queue = script[`${method} ${path}`] ?? [];
@@ -230,7 +262,10 @@ describe("sincronização do usuário na API (mesma regra do mobile)", () => {
   it("usa o usuário existente sem criar outro", async () => {
     const { request, calls } = fakeApi({ "GET /usuarios/me": [USER] });
     assert.deepEqual(await syncApiUser(request, "CLIENTE", CREATE), USER);
-    assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ["GET /usuarios/me"]);
+    assert.deepEqual(
+      calls.map((c) => `${c.method} ${c.path}`),
+      ["GET /usuarios/me"],
+    );
   });
 
   it("404 em /usuarios/me → POST /usuarios com telefone só com dígitos, nomes aparados e tipo", async () => {
@@ -242,7 +277,14 @@ describe("sincronização do usuário na API (mesma regra do mobile)", () => {
     assert.deepEqual(calls[1], {
       path: "/usuarios",
       method: "POST",
-      body: { nome: "Maria", sobrenome: "Silva", email: "maria@exemplo.com", telefone: "81999998888", uf: "PE", tipo: "CLIENTE" },
+      body: {
+        nome: "Maria",
+        sobrenome: "Silva",
+        email: "maria@exemplo.com",
+        telefone: "81999998888",
+        uf: "PE",
+        tipo: "CLIENTE",
+      },
     });
   });
 
@@ -257,31 +299,62 @@ describe("sincronização do usuário na API (mesma regra do mobile)", () => {
       "GET /usuarios/me": [new ApiError(404, "x"), new ApiError(404, "x")],
       "POST /usuarios": [new ApiError(409, "e-mail em uso")],
     });
-    await assert.rejects(syncApiUser(falha.request, "CLIENTE", CREATE), (e: unknown) => e instanceof ApiError && e.status === 409);
+    await assert.rejects(
+      syncApiUser(falha.request, "CLIENTE", CREATE),
+      (e: unknown) => e instanceof ApiError && e.status === 409,
+    );
   });
 
   it("sem dados para criar, 404 vira erro e nada é enviado", async () => {
     const { request, calls } = fakeApi({ "GET /usuarios/me": [new ApiError(404, "x")] });
-    await assert.rejects(syncApiUser(request, "CLIENTE", null), (e: unknown) => e instanceof ApiError && e.status === 404);
+    await assert.rejects(
+      syncApiUser(request, "CLIENTE", null),
+      (e: unknown) => e instanceof ApiError && e.status === 404,
+    );
     assert.equal(calls.length, 1);
   });
 
   it("propaga erros que não são 404 (ex.: 401, 503) sem tentar criar", async () => {
     const { request, calls } = fakeApi({ "GET /usuarios/me": [new ApiError(503, "indisponível")] });
-    await assert.rejects(syncApiUser(request, "CLIENTE", CREATE), (e: unknown) => e instanceof ApiError && e.status === 503);
+    await assert.rejects(
+      syncApiUser(request, "CLIENTE", CREATE),
+      (e: unknown) => e instanceof ApiError && e.status === 503,
+    );
     assert.equal(calls.length, 1);
   });
 
   it("recusa conta desativada e conta de outro tipo", async () => {
     const inativa = fakeApi({ "GET /usuarios/me": [{ ...USER, ativo: false }] });
-    await assert.rejects(syncApiUser(inativa.request, "CLIENTE", CREATE), (e: unknown) => e instanceof ApiError && e.status === 403);
+    await assert.rejects(
+      syncApiUser(inativa.request, "CLIENTE", CREATE),
+      (e: unknown) => e instanceof ApiError && e.status === 403,
+    );
 
     const outroTipo = fakeApi({ "GET /usuarios/me": [{ ...USER, tipo: "PRESTADOR" }] });
-    await assert.rejects(syncApiUser(outroTipo.request, "CLIENTE", CREATE), (e: unknown) => e instanceof ApiError && e.status === 409);
+    await assert.rejects(
+      syncApiUser(outroTipo.request, "CLIENTE", CREATE),
+      (e: unknown) => e instanceof ApiError && e.status === 409,
+    );
   });
 
   it("separa nome e sobrenome (nome único repete-se, pois a API exige os dois)", () => {
     assert.deepEqual(splitFullName("  Maria  da Silva "), { nome: "Maria", sobrenome: "da Silva" });
     assert.deepEqual(splitFullName("Madonna"), { nome: "Madonna", sobrenome: "Madonna" });
+  });
+});
+
+describe("prazo absoluto da sessão", () => {
+  it("encerra exatamente após cinco horas e preserva o instante original", () => {
+    const login = "2030-01-01T10:00:00Z";
+    const deadline = Date.parse(login) + SESSION_DURATION_MS;
+    assert.equal(sessionExpiresAt(login), deadline);
+    assert.equal(isSessionExpired(login, deadline - 1), false);
+    assert.equal(isSessionExpired(login, deadline), true);
+    assert.equal(isSessionExpired(login, deadline + 1), true);
+  });
+  it("rejeita um instante ausente, inválido ou excessivamente no futuro", () => {
+    assert.equal(isSessionExpired(""), true);
+    assert.equal(isSessionExpired("inválido"), true);
+    assert.equal(isSessionExpired("2030-01-02T10:00:00Z", Date.parse("2030-01-01T10:00:00Z")), true);
   });
 });

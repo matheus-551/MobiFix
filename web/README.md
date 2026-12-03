@@ -19,7 +19,7 @@ Abra `http://localhost:3000`. Reinicie o servidor ao mudar as variáveis; variá
 
 ## Integração
 
-O Firebase Authentication cuida de cadastro, login, verificação de e-mail e recuperação de senha. A API valida o ID token e mantém usuários, perfis profissionais, veículos, agendas e agendamentos no PostgreSQL.
+O Firebase Authentication cuida das credenciais, login e recuperação de senha. A confirmação de e-mail é feita com código de seis dígitos enviado pela API e registrado no Firebase após validação. A API valida o ID token e mantém usuários, perfis profissionais, veículos, agendas e agendamentos no PostgreSQL.
 
 O navegador chama `/api/v1/*` no próprio site. O proxy Next.js encaminha o token e o corpo à API, preserva os erros e desativa cache das respostas. Ele não encaminha cookies nem o cabeçalho `Origin` do navegador. Assim, não é necessário liberar cada endereço da Vercel no CORS do backend.
 
@@ -62,3 +62,14 @@ Publique primeiro a API da mesma versão. Não há novas variáveis de ambiente 
 5. Teste uma falha temporária de API e tente novamente; ela deve ser informada, sem exibir uma média inventada. Outro cliente não deve ter acesso ao formulário do atendimento.
 
 Os vínculos e as regras são revalidados pelo backend. O nome público do autor é “Cliente verificado”; comentários são públicos e o formulário orienta a não incluir contatos, placas ou outros dados pessoais. O [README da API](../api/README.md#avaliações-de-atendimentos) descreve os endpoints e o contrato para recomendações por serviço.
+
+
+## Código de e-mail e expiração da sessão
+
+A tela de verificação recebe um código numérico de seis dígitos. O envio/reenvio é feito por `/autenticacao/email/codigo`; a confirmação por `/autenticacao/email/confirmar`. O backend obtém o endereço pelo UID autenticado. Não é necessário configurar Gmail nem guardar credenciais SMTP no frontend: configure somente na API, seguindo o [README da API](../api/README.md#verificação-de-e-mail-por-código-e-sessão-de-cinco-horas).
+
+O código vence em dez minutos. Cada novo envio substitui o anterior; o backend impõe intervalo de 60 segundos, cinco envios por hora, dez por dia UTC e cinco tentativas por código. A tela exibe o intervalo retornado pela API, inclusive após recarregamento e erros 429. Depois da confirmação, o web recarrega o usuário Firebase e renova o token antes de liberar o painel. Contas já confirmadas continuam válidas e recuperação de senha utiliza seu fluxo separado.
+
+A sessão termina após cinco horas desde o login, inclusive com “Manter conectado” marcado. A renovação automática de token não reinicia esse prazo. O web encerra a sessão ao atingir o limite ou ao retornar/reabrir após o vencimento, e a API também recusa tokens cujo login ultrapassou cinco horas. O login exibe uma mensagem de sessão encerrada. Um novo login inicia outro período de cinco horas.
+
+Para publicar, configure primeiro o SMTP e o segredo na EC2, depois publique a API e o web. Não há novas variáveis privadas na Vercel. O teste de recebimento real deve ser feito depois de configurar o Gmail; os testes automatizados não enviam mensagens.

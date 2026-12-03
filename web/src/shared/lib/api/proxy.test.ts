@@ -127,3 +127,18 @@ test("consultas públicas de avaliações preservam autenticação nas rotas pes
   assert.equal(isPublicApiRequest("PUT", "/avaliacoes/123"), false);
   assert.equal(isPublicApiRequest("DELETE", "/avaliacoes/123"), false);
 });
+
+test("preserva o prazo de reenvio do código definido pela API", async () => {
+  globalThis.fetch = async () =>
+    Response.json(
+      { detail: "Aguarde para reenviar", aguardarSegundos: 60 },
+      { status: 429, headers: { "Retry-After": "60" } },
+    );
+  const result = await proxyApiRequest(
+    new Request("https://web.example.com/api/v1/autenticacao/email/codigo", { method: "POST" }),
+    ["autenticacao", "email", "codigo"],
+  );
+  assert.equal(result.status, 429);
+  assert.equal(result.headers.get("Retry-After"), "60");
+  assert.equal(result.headers.get("cache-control"), "no-store");
+});

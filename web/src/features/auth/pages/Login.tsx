@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { SESSION_EXPIRED_FLAG } from "@/shared/lib/firebase/session";
+import { SESSION_EXPIRED_MESSAGE } from "@/shared/utils/sessionPolicy";
 import { routes } from "@/routes";
 import { Alert } from "@/shared/components/Alert";
 import { AuthPage } from "@/shared/components/AuthCard";
@@ -23,6 +25,19 @@ const MISSING_PROFILE_MESSAGE =
 
 function LoginForm() {
   const { status, user, emailVerified, account, error: authError } = useAuth();
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(SESSION_EXPIRED_FLAG)) {
+        sessionStorage.removeItem(SESSION_EXPIRED_FLAG);
+        queueMicrotask(() => setSessionExpired(true));
+      }
+    } catch {
+      return;
+    }
+  }, []);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
@@ -86,6 +101,7 @@ function LoginForm() {
       <h1 className="mb-7 text-center text-sm font-normal text-gray-500">Acesse sua conta para continuar</h1>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {sessionExpired && <Alert tone="info">{SESSION_EXPIRED_MESSAGE}</Alert>}
         {formError && <Alert tone="error">{formError}</Alert>}
         {profileProblem && (
           <>
@@ -127,7 +143,7 @@ function LoginForm() {
               onChange={(event) => setRemember(event.target.checked)}
               className="h-4 w-4 accent-orange-500"
             />
-            Manter conectado
+            Manter conectado neste navegador (até 5 horas)
           </label>
           <Link href={routes.forgotPassword} className="text-sm text-orange-500 hover:underline">
             Esqueceu a senha?
