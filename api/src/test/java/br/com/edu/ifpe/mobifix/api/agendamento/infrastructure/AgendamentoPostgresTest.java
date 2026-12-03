@@ -513,8 +513,8 @@ class AgendamentoPostgresTest {
                 .andExpect(status().isConflict());
         mvc.perform(
                         patch("/api/v1/agendamentos/{id}/concluir", reserva.id())
-                                .header("Authorization", "Bearer prestador"))
-                .andExpect(status().is(422));
+                                .header("Authorization", "Bearer cliente"))
+                .andExpect(status().isForbidden());
 
         agendamentos.cancelar(profissional.firebaseId(), reserva.id());
 
@@ -525,6 +525,42 @@ class AgendamentoPostgresTest {
         mvc.perform(
                         patch("/api/v1/agendamentos/{id}/cancelar", reserva.id())
                                 .header("Authorization", "Bearer cliente"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void prestadorPodeConcluirAntesDoHorarioPreservandoPermissoesEAuditoria() throws Exception {
+        var reserva = agendamentos.criar(cliente.firebaseId(), command(veiculo));
+        agendamentos.confirmar(profissional.firebaseId(), reserva.id());
+
+        mvc.perform(
+                        get("/api/v1/agendamentos/{id}", reserva.id())
+                                .header("Authorization", "Bearer prestador")
+                                .accept("application/hal+json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.concluir").exists());
+        mvc.perform(
+                        patch("/api/v1/agendamentos/{id}/concluir", reserva.id())
+                                .header("Authorization", "Bearer outro"))
+                .andExpect(status().isNotFound());
+        mvc.perform(
+                        patch("/api/v1/agendamentos/{id}/concluir", reserva.id())
+                                .header("Authorization", "Bearer cliente"))
+                .andExpect(status().isForbidden());
+        mvc.perform(
+                        patch("/api/v1/agendamentos/{id}/concluir", reserva.id())
+                                .header("Authorization", "Bearer prestador")
+                                .accept("application/hal+json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONCLUIDO"))
+                .andExpect(jsonPath("$.concluidoPor").value(profissional.id().toString()))
+                .andExpect(jsonPath("$.concluidoEm").isNotEmpty())
+                .andExpect(jsonPath("$._links.concluir").doesNotExist());
+
+        assertEquals(0, reservas.countByHorario_Id(horario.id()));
+        mvc.perform(
+                        patch("/api/v1/agendamentos/{id}/concluir", reserva.id())
+                                .header("Authorization", "Bearer prestador"))
                 .andExpect(status().isConflict());
     }
 
