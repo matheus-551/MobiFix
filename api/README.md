@@ -178,7 +178,7 @@ Para testar como prestador, faça login com uma segunda conta Firebase e cadastr
 - `503`: falha de configuração, permissões da conta de serviço ou comunicação com o Firebase. Confira as variáveis e o acesso ao serviço; um token novo não corrige credenciais do servidor.
 - `404` após autenticação em `/usuarios/me`: o UID ainda não possui cadastro local.
 
-A API é stateless: não cria sessão nem endpoint próprio de login/logout. O logout no cliente interrompe o envio do token; tokens revogados são rejeitados na verificação. A versão atual não exige `email_verified` como condição de acesso.
+A API é stateless: não cria sessão HTTP nem endpoint próprio de login/logout. Ela limita o acesso a cinco horas desde o `auth_time` do login Firebase, mesmo quando o ID token é renovado. O logout no cliente interrompe o envio do token; tokens revogados são rejeitados na verificação. A versão atual não exige `email_verified` como condição de acesso.
 
 ### Verificação manual
 
@@ -314,3 +314,54 @@ Roteiro com contas reais:
 6. Consulte o resumo filtrado por serviço/tipo e compare quantidades e notas com os atendimentos avaliados. Registros históricos sem tipo não devem aparecer em filtros por tipo.
 
 Os testes PostgreSQL de agendamento incluem acesso, status concluído, notas e serviços válidos, médias após criação/edição/exclusão, privacidade pública, histórico desconhecido e duas criações simultâneas. Use o banco exclusivo de testes, conforme a configuração dos testes de integração, nunca o banco de produção.
+
+
+## Verificação de e-mail por código e sessão de cinco horas
+
+A confirmação do endereço usa código numérico enviado pela API por SMTP. O Firebase continua responsável pelas credenciais e pelo estado `emailVerified`; após validar o código, a API atualiza esse estado pelo Admin SDK. O destinatário sempre vem da conta Firebase autenticada, nunca de um e-mail arbitrário no corpo da requisição.
+
+| Método | Rota em `/api/v1` | Finalidade |
+| --- | --- | --- |
+| POST | `/autenticacao/email/codigo` | Gerar/enviar ou reenviar o código |
+| GET | `/autenticacao/email/codigo` | Consultar confirmação, validade e próximo reenvio |
+| POST | `/autenticacao/email/confirmar` | Confirmar com `{"codigo":"012345"}` |
+
+As três rotas exigem um ID token Firebase válido, inclusive quando o cadastro na API ainda não foi concluído. Solicitação e consulta retornam `verificado`, `expiraEm` e `reenviarEm`; não retornam código nem hash. O código tem seis dígitos, validade de dez minutos e até cinco tentativas. O reenvio exige intervalo mínimo de 60 segundos, limitado a cinco envios por hora e dez por dia UTC, por conta Firebase. Um novo código é diferente do anterior e o substitui. Código incorreto/expirado retorna 422; limite retorna 429 com `Retry-After`; conta indisponível retorna 403; falha no SMTP/Firebase retorna 503 sem divulgar configuração privada.
+
+A tabela `codigo_verificacao_email` guarda uma linha por UID com HMAC-SHA256 do código, nonce aleatório, prazos e contadores. Não armazena o código em texto puro. Tentativas incorretas são confirmadas no banco mesmo quando a API retorna erro; reiniciar a aplicação não zera limites. Bloqueio transacional impede dois reenvios simultâneos da mesma conta. Em falha de envio a operação não informa sucesso; depois de erro de rede com resultado incerto, consulte o estado antes de reenviar. Contas já verificadas podem retomar a confirmação sem reutilizar um código ou repetir a atualização no Firebase.
+
+### Configurar Gmail SMTP
+
+Use uma conta dedicada ao projeto. Ative a verificação em duas etapas do Google e gere uma **senha de aplicativo** para o MobiFix, se a opção estiver disponível na conta. Use essa senha de aplicativo; não a senha normal do Gmail. As instruções do Google estão em https://support.google.com/accounts/answer/185833?hl=pt-BR.
+
+Defina estas variáveis no processo da API ou, na EC2, em `/etc/mobifix/api.env`:
+
+```dotenv
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=seu-email@gmail.com
+SMTP_PASSWORD=SENHA_DE_APLICATIVO_SEM_ESPACOS
+SMTP_FROM=seu-email@gmail.com
+VERIFICATION_CODE_SECRET=SEGREDO_ALEATORIO_DE_PELO_MENOS_32_CARACTERES
+```
+
+O remetente deve ser a própria conta Gmail autenticada. Gere o segredo uma vez, por exemplo com `openssl rand -hex 32` na EC2, e copie-o para a variável. Preserve esse segredo entre reinícios; trocá-lo invalida códigos pendentes. O SMTP usa autenticação e STARTTLS obrigatório na porta 587, com timeout de cinco segundos nas operações de rede. A instância precisa ter saída para esse serviço. Não é necessário abrir uma porta de entrada para e-mail.
+
+Não versione valores preenchidos, não os coloque na Vercel/GitHub Actions e não imprima códigos, senhas ou segredo nos logs. O arquivo da EC2 deve continuar privado. Não há fallback que imprima código ou marque um endereço como verificado sem validação. Sem configuração de envio, os endpoints de código não funcionarão; as demais configurações Firebase continuam necessárias.
+
+### Prazo da sessão
+
+O limite é **absoluto: cinco horas desde o login**, e não cinco horas de inatividade. O backend valida o `auth_time` do token verificado pelo Firebase Admin. Renovar o ID token não prolonga a sessão. Ao atingir o limite, a API responde 401 com `code: SESSION_EXPIRED` e exige um novo login. Um token sem `auth_time` ou com instante de login inválido também é rejeitado. O encerramento local do web não revoga sessões de outros dispositivos.
+
+O web usa o mesmo instante de autenticação, agenda o logout e confere o prazo ao retornar à aba, recarregar a página e chamar a API. A opção de manter conectado só controla a persistência entre aberturas do navegador; o limite de cinco horas continua valendo. Ao publicar, sessões já mais antigas que cinco horas precisarão de novo login. Clientes mobile devem tratar o 401 fazendo logout/solicitando login; esta etapa não altera o código do mobile.
+
+### Publicação e testes
+
+1. Configure o Gmail e as variáveis privadas na EC2 antes de publicar o web. Atualize também o script `check-config.sh` instalado, conforme o guia AWS.
+2. Publique a API; o Hibernate cria a tabela de controle automaticamente, sem migrations ou envio de e-mail na inicialização.
+3. Publique o web. Cadastre uma conta de teste, receba o código e confirme na própria tela.
+4. Confira o `emailVerified` no Firebase, o acesso ao painel e o login posterior. Conta já verificada não precisa de nova verificação por código a cada login.
+5. Confira código errado, vencido, reenvio e uso de código anterior. Simule falhas do envio apenas em ambiente de teste. Recuperação de senha mantém o fluxo próprio do Firebase.
+6. Confira o login persistido ao reabrir o navegador. Os testes automatizados simulam o limite exato de cinco horas sem alterar o relógio da EC2 ou reduzir o prazo em produção.
+
+Os testes de integração usam SMTP/Firebase substitutos, sem enviar mensagens reais ou exigir credenciais. Cobrem consumo e proteção do código, limites persistidos, outro usuário, troca de endereço, envio concorrente e falhas de serviços. O teste de entrega na caixa de entrada depende da configuração Gmail e deve ser feito com conta real após essa configuração.
