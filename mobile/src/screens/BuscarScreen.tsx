@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -88,6 +89,16 @@ export default function BuscarScreen() {
     return (
         <Tela edges={[]}>
             <Text style={layout.titulo}>Encontre uma oficina</Text>
+
+            <View style={layout.acoes}>
+                <Botao
+                    titulo="Não sabe o problema? Fale com o assistente"
+                    compacto
+                    icone="chatbubbles-outline"
+                    variante="contorno"
+                    onPress={() => router.push('/cliente/assistente')}
+                />
+            </View>
 
             <Campo placeholder="Filtrar os resultados desta página" value={busca} onChangeText={setBusca} />
 

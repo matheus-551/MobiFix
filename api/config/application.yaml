@@ -1,0 +1,13 @@
+app:
+    email-verification:
+        secret: 
+        from: 
+spring:
+    mail:
+        host: smtp.gmail.com
+        port: 587
+        username: 
+        password: 
+logging:
+    level:
+        org.hibernate.SQL: INFO

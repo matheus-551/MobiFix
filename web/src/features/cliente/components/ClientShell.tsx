@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  Bot,
   CalendarDays,
   Car,
   LayoutDashboard,
@@ -30,6 +31,12 @@ const NAV_ITEMS = [
     label: "Dashboard",
     Icon: LayoutDashboard,
     match: (path: string) => path === routes.clientHome,
+  },
+  {
+    href: routes.clientAssistant,
+    label: "Assistente",
+    Icon: Bot,
+    match: (path: string) => path.startsWith(routes.clientAssistant),
   },
   {
     href: routes.clientSearch,

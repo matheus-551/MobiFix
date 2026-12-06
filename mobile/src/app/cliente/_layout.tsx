@@ -66,6 +66,12 @@ export default function Layout() {
                     oculta: true,
                 },
                 {
+                    nome: 'assistente',
+                    titulo: 'Assistente',
+                    icone: 'chatbubbles-outline',
+                    oculta: true,
+                },
+                {
                     nome: 'chat',
                     titulo: 'Chat',
                     icone: 'chatbubble-outline',

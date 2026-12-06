@@ -43,7 +43,7 @@ test('cliente abre oficina, agendamento, avaliação e notificações sem retorn
             'cliente/_layout': ClienteLayout,
             'cliente/index': Inicio,
             ...Object.fromEntries(
-                ['buscar', 'agendamentos', 'veiculos', 'perfil', ...destinos, 'chat'].map((nome) => [
+                ['buscar', 'agendamentos', 'veiculos', 'perfil', 'assistente', ...destinos, 'chat'].map((nome) => [
                     `cliente/${nome}`,
                     Destino,
                 ]),

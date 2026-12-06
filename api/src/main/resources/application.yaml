@@ -36,6 +36,8 @@ logging:
     org.hibernate.SQL: DEBUG
 
 app:
+  assistente:
+    limite-por-minuto: ${ASSISTENTE_LIMITE_POR_MINUTO:10}
   email-verification:
     secret: ${VERIFICATION_CODE_SECRET:}
     from: ${SMTP_FROM:${SMTP_USERNAME:}}

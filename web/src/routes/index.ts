@@ -17,6 +17,7 @@ export const routes = {
   verifyEmail: "/verificar-email",
   authAction: "/auth/acao",
   clientHome: "/cliente",
+  clientAssistant: "/cliente/assistente",
   clientSearch: "/cliente/prestadores",
   clientResults: "/cliente/prestadores/resultados",
   clientProvider: "/cliente/prestadores/perfil",

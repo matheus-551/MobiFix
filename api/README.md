@@ -106,6 +106,21 @@ $env:GOOGLE_APPLICATION_CREDENTIALS = 'C:\credenciais\mobifix-service-account.js
 
 As variáveis valem para esse terminal e seus processos. No IntelliJ, configure-as na configuração de execução. Reinicie a aplicação após alterá-las.
 
+## Assistente de triagem (IA)
+
+`POST /api/v1/assistente/triagem` recebe `{ "mensagem", "cidade"?, "uf"? }` e devolve a especialidade provável e prestadores reais do cadastro
+(`acao` = `RECOMENDAR`, `CONFIRMAR` ou `ESCOLHER`). A rota exige token Firebase e tem limite de 10 chamadas por minuto por usuário
+(`ASSISTENTE_LIMITE_POR_MINUTO`). O modelo (`src/main/resources/assistente/modelo.txt`) é treinado offline com `ml/treinar.py`:
+
+```bash
+cd ../ml
+pip install -r requirements.txt
+python treinar.py
+cp modelo.txt ../api/src/main/resources/assistente/modelo.txt
+```
+
+Guia completo (treino, novas frases e especialidades, curl com token Firebase e testes): [`../ml/README.md`](../ml/README.md).
+
 ## Autenticação Firebase
 
 O login acontece no web/mobile pelo Firebase Authentication. O cliente obtém um **ID token** e o envia à API:
