@@ -36,6 +36,7 @@ logging:
     org.hibernate.SQL: DEBUG
 
 app:
+  web-url: ${WEB_APP_URL:}
   email-verification:
     secret: ${VERIFICATION_CODE_SECRET:}
     from: ${SMTP_FROM:${SMTP_USERNAME:}}

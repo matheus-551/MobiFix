@@ -1,5 +1,5 @@
 import { auth } from '../config/firebase';
-import { encerrarSessao, SessaoExpiradaError, validarSessao } from './sessionService';
+import { encerrarSessao } from './sessionService';
 
 type ErroCampo = { field: string; message: string };
 
@@ -70,8 +70,6 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
     const multipart = typeof FormData !== 'undefined' && opcoes.body instanceof FormData;
 
     try {
-        if (usuario) await aguardar(validarSessao(usuario));
-
         for (let tentativa = 0; tentativa < 2; tentativa++) {
             const token = usuario ? await aguardar(usuario.getIdToken(tentativa === 1)) : null;
 
@@ -104,13 +102,7 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
             if (!response.ok) {
                 const problema: Problema = await aguardar(response.json().catch(() => ({})));
 
-                if (
-                    response.status === 401 &&
-                    usuario &&
-                    tentativa === 0 &&
-                    problema.code !== 'SESSION_EXPIRED'
-                )
-                    continue;
+                if (response.status === 401 && usuario && tentativa === 0) continue;
 
                 if (response.status === 401 && usuario) await encerrarSessao(usuario.uid);
 
@@ -146,7 +138,6 @@ export async function api<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
     } catch (erro) {
         if (erro instanceof ErroApi) throw erro;
 
-        if (erro instanceof SessaoExpiradaError) throw new ErroApi(401, erro.message);
         throw new ErroApi(
             0,
             controller.signal.aborted

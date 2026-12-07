@@ -204,7 +204,7 @@ public class ApiHalAssembler {
         boolean confirmado = "CONFIRMADO".equals(dados.status());
         String path = "/api/v1/agendamentos/" + dados.id();
 
-        if (futuro && (pendente || confirmado)) {
+        if (pendente || (confirmado && (prestador || futuro))) {
             model.add(link(path + "/cancelar", "cancelar"));
         }
 
@@ -212,7 +212,7 @@ public class ApiHalAssembler {
             model.add(link(path + "/remarcar", "remarcar"));
         }
 
-        if (prestador && futuro && pendente) {
+        if (prestador && pendente) {
             model.add(link(path + "/confirmar", "confirmar"));
         }
 

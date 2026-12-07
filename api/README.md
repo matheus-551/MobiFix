@@ -178,7 +178,7 @@ Para testar como prestador, faça login com uma segunda conta Firebase e cadastr
 - `503`: falha de configuração, permissões da conta de serviço ou comunicação com o Firebase. Confira as variáveis e o acesso ao serviço; um token novo não corrige credenciais do servidor.
 - `404` após autenticação em `/usuarios/me`: o UID ainda não possui cadastro local.
 
-A API é stateless: não cria sessão HTTP nem endpoint próprio de login/logout. Ela limita o acesso a cinco horas desde o `auth_time` do login Firebase, mesmo quando o ID token é renovado. O logout no cliente interrompe o envio do token; tokens revogados são rejeitados na verificação. A versão atual não exige `email_verified` como condição de acesso.
+A API é stateless: não cria sessão HTTP nem endpoint próprio de login/logout. Não impõe prazo absoluto ao login; valida a assinatura, validade e revogação do ID token renovado pelo Firebase. O logout no cliente interrompe o envio do token; tokens revogados são rejeitados na verificação. A versão atual não exige `email_verified` como condição de acesso.
 
 ### Verificação manual
 
@@ -316,7 +316,7 @@ Roteiro com contas reais:
 Os testes PostgreSQL de agendamento incluem acesso, status concluído, notas e serviços válidos, médias após criação/edição/exclusão, privacidade pública, histórico desconhecido e duas criações simultâneas. Use o banco exclusivo de testes, conforme a configuração dos testes de integração, nunca o banco de produção.
 
 
-## Verificação de e-mail por código e sessão de cinco horas
+## Verificação de e-mail por código e sessão persistente
 
 A confirmação do endereço usa código numérico enviado pela API por SMTP. O Firebase continua responsável pelas credenciais e pelo estado `emailVerified`; após validar o código, a API atualiza esse estado pelo Admin SDK. O destinatário sempre vem da conta Firebase autenticada, nunca de um e-mail arbitrário no corpo da requisição.
 
@@ -351,9 +351,9 @@ Não versione valores preenchidos, não os coloque na Vercel/GitHub Actions e n�
 
 ### Prazo da sessão
 
-O limite é **absoluto: cinco horas desde o login**, e não cinco horas de inatividade. O backend valida o `auth_time` do token verificado pelo Firebase Admin. Renovar o ID token não prolonga a sessão. Ao atingir o limite, a API responde 401 com `code: SESSION_EXPIRED` e exige um novo login. Um token sem `auth_time` ou com instante de login inválido também é rejeitado. O encerramento local do web não revoga sessões de outros dispositivos.
+Não existe mais limite de cinco horas. O backend continua validando o ID token pelo Firebase Admin, incluindo expiração do token, revogação e conta desabilitada. O SDK renova o token sem encerrar um login válido. O encerramento local do web não revoga sessões de outros dispositivos.
 
-O web usa o mesmo instante de autenticação, agenda o logout e confere o prazo ao retornar à aba, recarregar a página e chamar a API. A opção de manter conectado só controla a persistência entre aberturas do navegador; o limite de cinco horas continua valendo. Ao publicar, sessões já mais antigas que cinco horas precisarão de novo login. Clientes mobile devem tratar o 401 fazendo logout/solicitando login; esta etapa não altera o código do mobile.
+No web, marcar Manter conectado utiliza persistência local do Firebase; desmarcar utiliza persistência da sessão do navegador. No mobile, o login continua persistido pelo Firebase até logout ou invalidação da credencial. Ambos renovam o token e tentam novamente uma única vez após 401 antes de pedir novo login.
 
 ### Publicação e testes
 
@@ -361,7 +361,22 @@ O web usa o mesmo instante de autenticação, agenda o logout e confere o prazo 
 2. Publique a API; o Hibernate cria a tabela de controle automaticamente, sem migrations ou envio de e-mail na inicialização.
 3. Publique o web. Cadastre uma conta de teste, receba o código e confirme na própria tela.
 4. Confira o `emailVerified` no Firebase, o acesso ao painel e o login posterior. Conta já verificada não precisa de nova verificação por código a cada login.
-5. Confira código errado, vencido, reenvio e uso de código anterior. Simule falhas do envio apenas em ambiente de teste. Recuperação de senha mantém o fluxo próprio do Firebase.
-6. Confira o login persistido ao reabrir o navegador. Os testes automatizados simulam o limite exato de cinco horas sem alterar o relógio da EC2 ou reduzir o prazo em produção.
+5. Confira código errado, vencido, reenvio e uso de código anterior. Simule falhas do envio apenas em ambiente de teste. A recuperação gera o link no Firebase e envia pelo SMTP do MobiFix.
+6. Confira o login persistido ao reabrir o navegador. Confira também a persistência desmarcada, logout e token revogado.
 
 Os testes de integração usam SMTP/Firebase substitutos, sem enviar mensagens reais ou exigir credenciais. Cobrem consumo e proteção do código, limites persistidos, outro usuário, troca de endereço, envio concorrente e falhas de serviços. O teste de entrega na caixa de entrada depende da configuração Gmail e deve ser feito com conta real após essa configuração.
+
+
+## Recuperação de senha e e-mails
+
+Configure `WEB_APP_URL` no servidor, por exemplo `https://mobi-fix.vercel.app` (somente a origem, sem barra de caminho). Em desenvolvimento, use a origem local do web. Mantenha as variáveis SMTP e Firebase já existentes. O frontend solicita `POST /api/v1/autenticacao/senha/recuperar` com `{ "email": "conta@example.com" }`, sem autenticação.
+
+O Firebase gera o código de redefinição; a API envia um link para `/auth/acao` pelo Gmail SMTP. A nova senha é enviada diretamente ao Firebase pelo web, sem armazenamento no PostgreSQL. Endereço inexistente recebe a mesma resposta 204. Limites: cinco solicitações por hora por e-mail, intervalo de 60 segundos e até 60 solicitações por hora por origem de rede, inclusive tentativas para contas inexistentes. Proxies podem agrupar a origem; não confiamos em um cabeçalho arbitrário enviado pelo cliente.
+
+O JPA cria a tabela `limite_recuperacao_senha`, contendo apenas hashes das chaves e contadores, com bloqueio para concorrência. Os limites persistem entre reinicializações. O envio SMTP fica fora da transação do limite; uma falha não permite bombardear o serviço com reenvios imediatos. O histórico de limites é operacional e pode ser limpo após a janela de uso, sem afetar usuários ou senhas.
+
+Os e-mails de código e recuperação têm HTML com laranja MobiFix, logo incorporada e nome centralizados, além da versão em texto simples. Valide entrega, spam e uso do link em uma conta de teste após configurar o ambiente; os testes automatizados não enviam e-mails reais.
+
+## Agendamentos após o horário
+
+PENDENTE continua pendente até uma ação explícita. O prestador pode aprovar ou recusar mesmo após o início; o cliente pode cancelar enquanto pendente. Em CONFIRMADO, o prestador pode cancelar ou concluir em qualquer horário; o cliente só pode cancelar antes do início. Estados finais não reabrem. Não há cancelamento automático por atraso. Reservas e auditoria continuam protegidas pelas mesmas transações.
