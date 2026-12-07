@@ -6,7 +6,6 @@ import static org.mockito.Mockito.*;
 
 import br.com.edu.ifpe.mobifix.api.agenda.domain.model.HorarioAtendimento;
 import br.com.edu.ifpe.mobifix.api.agendamento.application.exception.ConflitoAgendamentoException;
-import br.com.edu.ifpe.mobifix.api.agendamento.application.exception.RegraAgendamentoException;
 import br.com.edu.ifpe.mobifix.api.agendamento.application.port.ContextoAgendamento;
 import br.com.edu.ifpe.mobifix.api.agendamento.domain.model.Agendamento;
 import br.com.edu.ifpe.mobifix.api.agendamento.domain.model.StatusAgendamento;
@@ -81,15 +80,15 @@ class CicloAgendamentosTest {
     }
 
     @Test
-    void noInstanteInicialSomenteConclusaoEPermitida() {
+    void prestadorResolvePendenciasEConfirmadosMesmoNoInstanteInicial() {
         var reserva = preparar(StatusAgendamento.CONFIRMADO);
 
-        assertThrows(RegraAgendamentoException.class, () -> regras.cancelar("uid", reserva.id()));
+        assertEquals(StatusAgendamento.CANCELADO, regras.cancelar("uid", reserva.id()).status());
         assertEquals(StatusAgendamento.CONCLUIDO, regras.concluir("uid", reserva.id()).status());
 
         var pendente = preparar(StatusAgendamento.PENDENTE);
 
-        assertThrows(RegraAgendamentoException.class, () -> regras.confirmar("uid", pendente.id()));
+        assertEquals(StatusAgendamento.CONFIRMADO, regras.confirmar("uid", pendente.id()).status());
     }
 
     @Test

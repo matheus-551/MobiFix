@@ -1,9 +1,4 @@
-import {
-    createUserWithEmailAndPassword,
-    sendPasswordResetEmail,
-    signInWithEmailAndPassword,
-    signOut,
-} from 'firebase/auth';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 
 import { auth } from '../config/firebase';
 import { api, ErroApi, Opcoes } from './api';
@@ -165,7 +160,12 @@ export async function atualizarVerificacao(): Promise<boolean> {
 export const entrar = (email: string, senha: string) =>
     signInWithEmailAndPassword(auth, email.trim().toLowerCase(), senha);
 
-export const recuperarSenha = (email: string) => sendPasswordResetEmail(auth, email.trim().toLowerCase());
+export const recuperarSenha = (email: string) =>
+    api<void>('/autenticacao/senha/recuperar', {
+        method: 'POST',
+        publica: true,
+        body: { email: email.trim().toLowerCase() },
+    });
 
 export const sair = () => signOut(auth);
 

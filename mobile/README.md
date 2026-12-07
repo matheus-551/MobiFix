@@ -33,9 +33,9 @@ Para executar no navegador (`npm run web`), autorize a origem do Expo no CORS da
 
 - Cadastro cria a identidade Firebase e a conta na API; prestadores também cadastram endereço, tipos de veículo e especialidades pelos IDs dos catálogos.
 - A confirmação de e-mail utiliza código numérico de seis dígitos, enviado pelo backend. A tela respeita o prazo de reenvio e os limites retornados pela API. A confirmação atualiza a identidade e o token Firebase.
-- Recuperação de senha utiliza o e-mail de redefinição do Firebase. Esse fluxo continua usando link.
-- A sessão termina cinco horas após o login original (`auth_time`). Renovar o ID token não prolonga a sessão. O prazo é conferido nas requisições, por temporizador e ao retornar ao aplicativo.
-- Requisições protegidas enviam ID token no cabeçalho. Um `401` permite uma única renovação; `SESSION_EXPIRED` encerra imediatamente a sessão.
+- Recuperação de senha solicita à API um e-mail MobiFix pelo SMTP; o link e a senha continuam sendo gerenciados pelo Firebase. Configure WEB_APP_URL no servidor para abrir a tela web de redefinição.
+- A sessão persiste pelo Firebase, sem limite fixo de cinco horas. O SDK renova tokens e mantém o login até logout ou invalidação da credencial.
+- Requisições protegidas enviam ID token no cabeçalho. Um `401` permite uma única renovação; se a credencial continuar inválida, o aplicativo solicita novo login.
 - Cadastro interrompido pode ser concluído ao entrar novamente. A identidade Firebase não é apagada quando a API falha. Contas inativas ficam bloqueadas.
 - Uma conta tem apenas um papel. As rotas de cliente e prestador são protegidas também na navegação; as permissões efetivas continuam sendo verificadas pela API.
 
@@ -84,7 +84,7 @@ Utilize contas e dados de desenvolvimento. A API e o SMTP devem estar disponíve
 6. No cliente, abra os detalhes, cancele uma solicitação futura e reagende outra pendente. Agendamentos passados ou em estados incompatíveis não devem oferecer ações proibidas.
 7. Avalie um atendimento concluído com nota geral e por serviço. Verifique a mudança para **Editar avaliação**, altere e exclua. Confira as notas na oficina, no histórico do prestador e na listagem de avaliações recebidas. A média deve vir do resumo do servidor.
 8. Nos dois perfis, altere dados e endereço, adicione uma foto e depois remova. O botão de remoção só aparece quando há foto. Confira a foto pública da oficina no cliente. Valide desativação com uma conta de teste.
-9. Reinicie o aplicativo e retorne após deixá-lo em segundo plano. Ao completar cinco horas do login, deve exigir nova autenticação; renovar o token não reinicia o prazo. Faça a verificação em ambiente de desenvolvimento sem alterar o limite de produção.
+9. Reinicie o aplicativo e retorne após deixá-lo em segundo plano. O login deve continuar ativo após cinco horas, com renovação automática de token. Teste também saída manual e credencial revogada.
 10. Percorra as telas em Android e iOS, incluindo teclado, botão voltar, seleção de imagem, ausência de internet e estados vazios. Chat/notificações devem informar indisponibilidade sem simular sucesso.
 
 ## Organização do código

@@ -1,372 +1,280 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { routes } from "@/routes";
+import { Pencil, Plus, LockKeyhole, LockKeyholeOpen } from "lucide-react";
 import { Alert } from "@/shared/components/Alert";
 import { Button } from "@/shared/components/Button";
-import { ApiError, getFriendlyError } from "@/shared/lib/api/http";
+import { getFriendlyError } from "@/shared/lib/api/http";
 import { useAsync } from "@/shared/hooks/useAsync";
-import { EmptyState, ErrorState, LoadingBlock } from "@/features/cliente/components/StateViews";
 import {
-  formatDateBr,
-  formatTime,
-  isFuture,
-  pad,
-  parseIsoDate,
-  todayIso,
-  toIsoDate,
+    EmptyState,
+    ErrorState,
+    LoadingBlock,
+} from "@/features/cliente/components/StateViews";
+import { fetchApiAppointments } from "@/features/cliente/services/appointmentService";
+import {
+    formatDateBr,
+    formatTime,
+    isFuture,
+    parseIsoDate,
+    todayIso,
+    toIsoDate,
 } from "@/features/cliente/utils/dates";
+import { MonthlyCalendar } from "../components/MonthlyCalendar";
+import { CreateSlotForm } from "../components/CreateSlotForm";
 import { SlotEditor } from "../components/SlotEditor";
 import { PageTitle } from "../components/ProviderUi";
-import { createSlot, listMySlots, updateSlot } from "../services/providerApiService";
+import { listMySlots, updateSlot } from "../services/providerApiService";
 import type { ApiSlot } from "../types";
 
-const DAY_SHORT = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"] as const;
-const CONFIG_DAYS = [
-  "Segunda-feira",
-  "Terça-feira",
-  "Quarta-feira",
-  "Quinta-feira",
-  "Sexta-feira",
-  "Sábado",
-  "Domingo",
-] as const;
-const HOURS = Array.from({ length: 17 }, (_, index) => index + 6); // 06h–22h
-const CHUNK_SIZE = 8;
-
-interface DayConfig {
-  enabled: boolean;
-  start: number;
-  end: number;
-}
-
-/** Valores iniciais iguais à geração automática da API (seg–sex, 08h–18h, 3 vagas). */
-const INITIAL_DAYS: DayConfig[] = CONFIG_DAYS.map((_, index) => ({
-  enabled: index < 5,
-  start: 8,
-  end: index < 5 ? 18 : 12,
-}));
-
-function startOfWeek(date: Date): Date {
-  const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  result.setDate(result.getDate() - ((result.getDay() + 6) % 7));
-  return result;
-}
-
-function addDays(date: Date, days: number): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-}
-
-function isPast(slotDate: string, time: string): boolean {
-  return !isFuture(slotDate, time);
-}
-
-type Feedback = { tone: "success" | "error" | "info"; text: string } | null;
-
 export default function ProviderSchedule() {
-  const [editing, setEditing] = useState<ApiSlot | null>(null);
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(parseIsoDate(todayIso())));
-  const [days, setDays] = useState<DayConfig[]>(INITIAL_DAYS);
-  const [capacity, setCapacity] = useState("3");
-  const [saving, setSaving] = useState(false);
-  const [busySlot, setBusySlot] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<Feedback>(null);
+    const [month, setMonth] = useState(() => todayIso().slice(0, 7));
 
-  const dates = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const from = toIsoDate(dates[0]);
-  const to = toIsoDate(dates[6]);
-  const { data: slots, error, loading, reload } = useAsync(() => listMySlots(from, to), from);
+    const [selected, setSelected] = useState(todayIso);
 
-  function changeWeek(offset: number) {
-    setFeedback(null);
-    setWeekStart((current) => addDays(current, offset * 7));
-  }
+    const [creating, setCreating] = useState(false);
 
-  function updateDay(index: number, patch: Partial<DayConfig>) {
-    setDays((current) => current.map((day, position) => (position === index ? { ...day, ...patch } : day)));
-  }
+    const [editing, setEditing] = useState<ApiSlot | null>(null);
 
-  async function toggleBlocked(slot: ApiSlot) {
-    setBusySlot(slot.id);
-    setFeedback(null);
-    try {
-      await updateSlot(slot.id, slot.capacidadeTotal, !slot.bloqueado);
-      reload();
-    } catch (failure) {
-      setFeedback({ tone: "error", text: getFriendlyError(failure) });
-    } finally {
-      setBusySlot(null);
-    }
-  }
+    const [busy, setBusy] = useState<string | null>(null);
 
-  async function handleSave() {
-    setFeedback(null);
-    const total = Number(capacity);
-    if (capacity.trim() === "" || !Number.isInteger(total) || total < 0) {
-      setFeedback({ tone: "error", text: "Informe um número inteiro de vagas, igual ou maior que zero." });
-      return;
-    }
-    if (days.some((day) => day.enabled && day.start > day.end)) {
-      setFeedback({ tone: "error", text: "O horário inicial não pode ser maior que o final." });
-      return;
-    }
+    const [feedback, setFeedback] = useState<{
+        tone: "success" | "error";
+        text: string;
+    } | null>(null);
 
-    const current = slots ?? [];
-    const operations: (() => Promise<unknown>)[] = [];
-    CONFIG_DAYS.forEach((_, index) => {
-      const date = toIsoDate(dates[index]);
-      const daySlots = current.filter((slot) => slot.data === date);
-      const wanted = new Set<string>();
-      if (days[index].enabled) {
-        for (let hour = days[index].start; hour <= days[index].end; hour += 1) wanted.add(`${pad(hour)}:00`);
-      }
-      wanted.forEach((time) => {
-        if (isPast(date, time)) return;
-        const existing = daySlots.find((slot) => formatTime(slot.horaInicio) === time);
-        if (!existing) operations.push(() => createSlot(date, time, total));
-        else if (existing.bloqueado || existing.capacidadeTotal !== total)
-          operations.push(() => updateSlot(existing.id, total, false));
-      });
-      daySlots.forEach((slot) => {
-        if (
-          !wanted.has(formatTime(slot.horaInicio)) &&
-          !slot.bloqueado &&
-          !isPast(slot.data, slot.horaInicio)
-        ) {
-          operations.push(() => updateSlot(slot.id, slot.capacidadeTotal, true));
-        }
-      });
-    });
+    const first = parseIsoDate(`${month}-01`);
 
-    if (operations.length === 0) {
-      setFeedback({ tone: "info", text: "Nenhuma alteração necessária para esta semana." });
-      return;
-    }
-
-    setSaving(true);
-    let failures = 0;
-    for (let start = 0; start < operations.length; start += CHUNK_SIZE) {
-      const results = await Promise.allSettled(
-        operations.slice(start, start + CHUNK_SIZE).map((run) => run()),
-      );
-      failures += results.filter((result) => result.status === "rejected").length;
-    }
-    setSaving(false);
-    reload();
-    setFeedback(
-      failures === 0
-        ? { tone: "success", text: "Disponibilidade salva com sucesso." }
-        : {
-            tone: "error",
-            text: `${failures} de ${operations.length} alterações não puderam ser salvas. Tente novamente.`,
-          },
+    const last = toIsoDate(
+        new Date(first.getFullYear(), first.getMonth() + 1, 0),
     );
-  }
 
-  const notFound = error instanceof ApiError && error.status === 404;
+    const query = useAsync(async () => {
+        const [slots, appointments] = await Promise.all([
+            listMySlots(`${month}-01`, last),
+            fetchApiAppointments(),
+        ]);
 
-  return (
-    <>
-      <PageTitle title="Agenda e Disponibilidade" />
-      {feedback && <Alert tone={feedback.tone}>{feedback.text}</Alert>}
+        const reserved = new Map<string, number>();
 
-      <div className="space-y-6">
-        <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-6" aria-labelledby="semana">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="semana" className="text-sm font-bold text-gray-900">
-              Visualização Semanal
-            </h2>
-            <div className="flex items-center gap-2 text-sm text-gray-600">
-              <button
-                type="button"
-                aria-label="Semana anterior"
-                onClick={() => changeWeek(-1)}
-                className="rounded-lg p-1.5 hover:bg-gray-100"
-              >
-                <ChevronLeft aria-hidden className="h-4 w-4" />
-              </button>
-              <span>
-                {formatDateBr(from)} a {formatDateBr(to)}
-              </span>
-              <button
-                type="button"
-                aria-label="Próxima semana"
-                onClick={() => changeWeek(1)}
-                className="rounded-lg p-1.5 hover:bg-gray-100"
-              >
-                <ChevronRight aria-hidden className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          {loading && <LoadingBlock label="Carregando agenda..." />}
-          {notFound && (
-            <Alert tone="info">
-              Seu perfil profissional ainda não existe na API. Complete-o em{" "}
-              <Link href={routes.providerProfile} className="font-semibold underline">
-                Meu Perfil
-              </Link>{" "}
-              para gerenciar a agenda.
-            </Alert>
-          )}
-          {error !== null && !notFound && <ErrorState message={getFriendlyError(error)} onRetry={reload} />}
-          {slots && slots.length === 0 && (
-            <EmptyState title="Sem horários nesta semana">
-              Use a configuração ao lado para criar sua disponibilidade.
-            </EmptyState>
-          )}
-          {slots && slots.length > 0 && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7">
-              {dates.map((date, index) => {
-                const iso = toIsoDate(date);
-                const daySlots = slots
-                  .filter((slot) => slot.data === iso)
-                  .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
-                return (
-                  <div key={iso} className="rounded-xl border border-gray-200 bg-gray-50/50 p-3">
-                    <p className="text-center text-xs font-bold text-gray-700">
-                      {DAY_SHORT[index]}{" "}
-                      <span className="font-normal text-gray-400">
-                        {pad(date.getDate())}/{pad(date.getMonth() + 1)}
-                      </span>
-                    </p>
-                    <ul className="mt-3 space-y-3">
-                      {daySlots.length === 0 && <li className="text-center text-[11px] text-gray-300">—</li>}
-                      {daySlots.map((slot) => {
-                        const past = isPast(slot.data, slot.horaInicio);
-                        return (
-                          <li key={slot.id}>
-                            <button
-                              type="button"
-                              disabled={past || saving || busySlot !== null}
-                              onClick={() => void toggleBlocked(slot)}
-                              aria-label={`${formatTime(slot.horaInicio)}, ${slot.bloqueado ? "bloqueado" : `${slot.capacidadeTotal} vagas`}. ${past ? "Horário passado" : slot.bloqueado ? "Liberar" : "Bloquear"}`}
-                              className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                                slot.bloqueado
-                                  ? "bg-gray-100 text-gray-500"
-                                  : "bg-green-50 text-green-700 hover:bg-green-100"
-                              }`}
-                            >
-                              <span>{formatTime(slot.horaInicio)}</span>
-                              <span>{slot.bloqueado ? "Bloq." : `${slot.capacidadeTotal} vg`}</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={past || saving || busySlot !== null}
-                              onClick={() => setEditing(slot)}
-                              className="mt-1 w-full rounded-md border border-blue-200 bg-white px-3 py-1.5 text-xs font-semibold text-blue-800 hover:bg-blue-50 disabled:opacity-50"
-                            >
-                              Editar horário
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
+        appointments
+            .filter(
+                (item) =>
+                    item.status === "PENDENTE" || item.status === "CONFIRMADO",
+            )
+            .forEach((item) => {
+                reserved.set(
+                    item.horarioId,
+                    (reserved.get(item.horarioId) ?? 0) + 1,
                 );
-              })}
+            });
+
+        return { slots, reserved };
+    }, month);
+
+    const available = new Set(
+        query.data?.slots
+            .filter(
+                (slot) =>
+                    !slot.bloqueado &&
+                    isFuture(slot.data, slot.horaInicio) &&
+                    slot.capacidadeTotal >
+                        (query.data!.reserved.get(slot.id) ?? 0),
+            )
+            .map((slot) => slot.data),
+    );
+
+    const daySlots =
+        query.data?.slots
+            .filter((slot) => slot.data === selected)
+            .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio)) ?? [];
+
+    async function toggle(slot: ApiSlot) {
+        if (busy) return;
+
+        setBusy(slot.id);
+        setFeedback(null);
+
+        try {
+            await updateSlot(slot.id, slot.capacidadeTotal, !slot.bloqueado);
+            query.reload();
+            setFeedback({
+                tone: "success",
+                text: slot.bloqueado
+                    ? "Horário liberado."
+                    : "Horário bloqueado. As reservas existentes foram preservadas.",
+            });
+        } catch (failure) {
+            setFeedback({ tone: "error", text: getFriendlyError(failure) });
+        } finally {
+            setBusy(null);
+        }
+    }
+
+    function saved(date: string) {
+        setCreating(false);
+        setEditing(null);
+        setSelected(date);
+        setMonth(date.slice(0, 7));
+        query.reload();
+        setFeedback({ tone: "success", text: "Horário salvo." });
+    }
+
+    return (
+        <>
+            <PageTitle title="Agenda e disponibilidade" />
+
+            {feedback && <Alert tone={feedback.tone}>{feedback.text}</Alert>}
+
+            <div className="mt-5 grid items-start gap-6 xl:grid-cols-[minmax(300px,390px)_1fr]">
+                <MonthlyCalendar
+                    month={month}
+                    selected={selected}
+                    available={available}
+                    onSelect={setSelected}
+                    onMonth={(value) => {
+                        setMonth(value);
+                        setSelected(`${value}-01`);
+                        setFeedback(null);
+                    }}
+                />
+
+                <section
+                    className="space-y-4"
+                    aria-label="Horários do dia selecionado"
+                >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="text-lg font-semibold text-gray-900">
+                            Horários de {formatDateBr(selected)}
+                        </h2>
+
+                        <Button
+                            onClick={() => setCreating(true)}
+                            disabled={busy !== null}
+                        >
+                            <Plus aria-hidden className="mr-2 h-4 w-4" />
+                            Criar horário
+                        </Button>
+                    </div>
+
+                    {query.loading ? (
+                        <LoadingBlock />
+                    ) : query.error ? (
+                        <ErrorState
+                            message={getFriendlyError(query.error)}
+                            onRetry={query.reload}
+                        />
+                    ) : !daySlots.length ? (
+                        <EmptyState title="Nenhum horário neste dia">
+                            Selecione outra data ou crie um novo horário.
+                        </EmptyState>
+                    ) : (
+                        daySlots.map((slot) => {
+                            const reservations =
+                                query.data?.reserved.get(slot.id) ?? 0;
+
+                            const free = Math.max(
+                                0,
+                                slot.capacidadeTotal - reservations,
+                            );
+
+                            const future = isFuture(slot.data, slot.horaInicio);
+
+                            return (
+                                <article
+                                    key={slot.id}
+                                    className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h3 className="text-xl font-semibold text-gray-900">
+                                            {formatTime(slot.horaInicio)}
+                                        </h3>
+
+                                        <span
+                                            className={`rounded-full px-3 py-1 text-xs font-medium ${slot.bloqueado ? "bg-red-50 text-red-700" : "bg-green-50 text-green-700"}`}
+                                        >
+                                            {slot.bloqueado
+                                                ? "Bloqueado"
+                                                : "Liberado"}
+                                        </span>
+                                    </div>
+
+                                    <p className="text-sm text-gray-600">
+                                        {free} vaga(s) livre(s) · {reservations}{" "}
+                                        reserva(s) · Capacidade:{" "}
+                                        {slot.capacidadeTotal}
+                                    </p>
+
+                                    {future ? (
+                                        <div className="flex flex-wrap gap-3">
+                                            <Button
+                                                variant="secondary"
+                                                disabled={busy !== null}
+                                                onClick={() => setEditing(slot)}
+                                            >
+                                                <Pencil
+                                                    aria-hidden
+                                                    className="mr-2 h-4 w-4"
+                                                />
+                                                Editar horário e vagas
+                                            </Button>
+
+                                            <Button
+                                                variant={
+                                                    slot.bloqueado
+                                                        ? "secondary"
+                                                        : "danger"
+                                                }
+                                                loading={busy === slot.id}
+                                                disabled={busy !== null}
+                                                onClick={() =>
+                                                    void toggle(slot)
+                                                }
+                                            >
+                                                {slot.bloqueado ? (
+                                                    <LockKeyholeOpen
+                                                        aria-hidden
+                                                        className="mr-2 h-4 w-4"
+                                                    />
+                                                ) : (
+                                                    <LockKeyhole
+                                                        aria-hidden
+                                                        className="mr-2 h-4 w-4"
+                                                    />
+                                                )}
+                                                {slot.bloqueado
+                                                    ? "Liberar"
+                                                    : "Bloquear"}
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <p className="text-xs text-gray-500">
+                                            Horário passado, disponível para
+                                            consulta.
+                                        </p>
+                                    )}
+                                </article>
+                            );
+                        })
+                    )}
+                </section>
             </div>
-          )}
-          <p className="mt-3 text-xs text-gray-500">
-            Toque em um horário futuro para bloqueá-lo ou liberá-lo.
-          </p>
-        </section>
 
-        <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-6" aria-labelledby="config">
-          <h2 id="config" className="mb-4 text-sm font-bold text-gray-900">
-            Configurar Disponibilidade
-          </h2>
-          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            {CONFIG_DAYS.map((label, index) => (
-              <li key={label} className="space-y-1.5">
-                <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
-                  <input
-                    type="checkbox"
-                    checked={days[index].enabled}
-                    onChange={(event) => updateDay(index, { enabled: event.target.checked })}
-                    className="h-4 w-4 accent-orange-500"
-                  />
-                  {label}
-                </label>
-                <div className="flex items-center gap-2 pl-6 text-xs text-gray-500">
-                  <select
-                    aria-label={`${label}: início`}
-                    value={days[index].start}
-                    disabled={!days[index].enabled}
-                    onChange={(event) => updateDay(index, { start: Number(event.target.value) })}
-                    className="h-8 rounded-md border border-gray-200 bg-white px-2 disabled:bg-gray-50"
-                  >
-                    {HOURS.map((hour) => (
-                      <option key={hour} value={hour}>
-                        {pad(hour)}:00
-                      </option>
-                    ))}
-                  </select>
-                  <span aria-hidden>às</span>
-                  <select
-                    aria-label={`${label}: fim`}
-                    value={days[index].end}
-                    disabled={!days[index].enabled}
-                    onChange={(event) => updateDay(index, { end: Number(event.target.value) })}
-                    className="h-8 rounded-md border border-gray-200 bg-white px-2 disabled:bg-gray-50"
-                  >
-                    {HOURS.map((hour) => (
-                      <option key={hour} value={hour}>
-                        {pad(hour)}:00
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </li>
-            ))}
-          </ul>
+            {creating && (
+                <CreateSlotForm
+                    date={selected}
+                    onClose={() => setCreating(false)}
+                    onSaved={saved}
+                />
+            )}
 
-          <div className="mt-5 max-w-xs">
-            <label htmlFor="vagas" className="mb-1.5 block text-xs font-semibold text-gray-700">
-              Vagas por horário
-            </label>
-            <input
-              id="vagas"
-              type="number"
-              min={0}
-              step={1}
-              inputMode="numeric"
-              value={capacity}
-              onChange={(event) => setCapacity(event.target.value)}
-              className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-800 focus:border-orange-400 focus:outline-none focus:ring-2 focus:ring-orange-200"
-            />
-          </div>
-
-          <p className="mt-3 text-xs text-gray-500">
-            Aplica-se à semana exibida. Horários que já passaram não são alterados; dias desmarcados e horas
-            fora do intervalo ficam bloqueados.
-          </p>
-          <div className="mt-4">
-            <Button
-              onClick={() => void handleSave()}
-              loading={saving}
-              loadingLabel="Salvando..."
-              disabled={Boolean(error) || loading}
-            >
-              Salvar Disponibilidade
-            </Button>
-          </div>
-        </section>
-      </div>
-      {editing && (
-        <SlotEditor
-          slot={editing}
-          onClose={() => setEditing(null)}
-          onSaved={(date) => {
-            setEditing(null);
-            setWeekStart(startOfWeek(parseIsoDate(date)));
-            reload();
-            setFeedback({ tone: "success", text: "Horário atualizado." });
-          }}
-        />
-      )}
-    </>
-  );
+            {editing && (
+                <SlotEditor
+                    slot={editing}
+                    onClose={() => setEditing(null)}
+                    onSaved={saved}
+                />
+            )}
+        </>
+    );
 }

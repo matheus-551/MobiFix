@@ -4,38 +4,22 @@ const assert = require('node:assert/strict');
 
 const { carregar } = require('./loader.cjs');
 
-test('sessão expira em cinco horas do login, independentemente da renovação do token', async () => {
-    const { sessaoExpirada, vencimentoSessao, SESSION_MS } = carregar('src/utils/sessionPolicy.ts');
+test('encerramento por credencial inválida não desconecta outra conta', async () => {
+    let saidas = 0;
 
-    const authTime = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString();
-
-    assert.equal(SESSION_MS, 5 * 60 * 60 * 1000);
-    assert.equal(sessaoExpirada(authTime), true);
-    assert.equal(sessaoExpirada(new Date().toISOString()), false);
-    assert.equal(sessaoExpirada('inválido'), true);
-    assert.equal(vencimentoSessao(authTime), Date.parse(authTime) + SESSION_MS);
-
-    let saídas = 0;
-
-    const auth = { currentUser: { uid: 'conta-A' } };
-
-    const { validarSessao, encerrarSessao } = carregar('src/services/sessionService.ts', {
-        '../config/firebase': { auth },
+    const { encerrarSessao } = carregar('src/services/sessionService.ts', {
+        '../config/firebase': { auth: { currentUser: { uid: 'conta-A' } } },
         'firebase/auth': {
             signOut: async () => {
-                saídas++;
+                saidas++;
             },
         },
     });
 
-    await assert.rejects(
-        validarSessao({
-            uid: 'conta-A',
-            getIdTokenResult: async () => ({ authTime }),
-        }),
-    );
     await encerrarSessao('conta-B');
-    assert.equal(saídas, 1);
+    assert.equal(saidas, 0);
+    await encerrarSessao('conta-A');
+    assert.equal(saidas, 1);
 });
 
 test('verificação numérica envia código como texto e não envia links do Firebase', async () => {
@@ -120,4 +104,21 @@ test('criar e editar horário afetam somente o recurso selecionado', async () =>
     assert.equal(chamadas[1][0], '/prestadores/me/horarios/horario-A');
     assert.equal(chamadas[1][1].method, 'PUT');
     assert.equal(chamadas[1][1].body.capacidadeTotal, 0);
+});
+
+test('recuperação usa o e-mail estilizado da API sem exigir sessão', async () => {
+    const { recuperarSenha } = carregar('src/services/authService.ts', {
+        '../config/firebase': { auth: { currentUser: null } },
+        'firebase/auth': {},
+        './api': {
+            api: async (caminho, opcoes) => {
+                assert.equal(caminho, '/autenticacao/senha/recuperar');
+                assert.equal(opcoes.publica, true);
+                assert.equal(opcoes.method, 'POST');
+                assert.equal(opcoes.body.email, 'conta@example.com');
+            },
+        },
+    });
+
+    await recuperarSenha(' Conta@Example.com ');
 });

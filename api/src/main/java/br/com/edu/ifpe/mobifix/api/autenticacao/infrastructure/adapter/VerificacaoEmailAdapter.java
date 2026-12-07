@@ -4,6 +4,7 @@ import br.com.edu.ifpe.mobifix.api.autenticacao.application.VerificacaoEmailExce
 import br.com.edu.ifpe.mobifix.api.autenticacao.domain.model.CodigoEmail;
 import br.com.edu.ifpe.mobifix.api.autenticacao.domain.port.VerificacaoEmailPort;
 import br.com.edu.ifpe.mobifix.api.autenticacao.infrastructure.persistence.entity.CodigoEmailEntity;
+import br.com.edu.ifpe.mobifix.api.shared.infrastructure.email.EmailMobifix;
 
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
@@ -14,8 +15,6 @@ import jakarta.persistence.LockModeType;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,29 +39,21 @@ public class VerificacaoEmailAdapter implements VerificacaoEmailPort {
 
     private final ObjectProvider<FirebaseAuth> firebase;
 
-    private final ObjectProvider<JavaMailSender> mail;
+    private final EmailMobifix email;
 
     private final String segredo;
-
-    private final String remetente;
-
-    private final String smtpHost;
 
     private final SecureRandom random = new SecureRandom();
 
     public VerificacaoEmailAdapter(
             EntityManager entityManager,
             ObjectProvider<FirebaseAuth> firebase,
-            ObjectProvider<JavaMailSender> mail,
-            @Value("${app.email-verification.secret:}") String segredo,
-            @Value("${app.email-verification.from:}") String remetente,
-            @Value("${spring.mail.host:}") String smtpHost) {
+            EmailMobifix email,
+            @Value("${app.email-verification.secret:}") String segredo) {
         this.entityManager = entityManager;
         this.firebase = firebase;
-        this.mail = mail;
+        this.email = email;
         this.segredo = segredo;
-        this.remetente = remetente;
-        this.smtpHost = smtpHost;
     }
 
     @Override
@@ -156,24 +147,6 @@ public class VerificacaoEmailAdapter implements VerificacaoEmailPort {
 
     @Override
     public void enviar(String email, String codigo) {
-        if (smtpHost.isBlank() || remetente.isBlank()) {
-            throw new IllegalStateException("Configure o envio de e-mails por SMTP.");
-        }
-        var mensagem = new SimpleMailMessage();
-        mensagem.setFrom(remetente);
-        mensagem.setTo(email);
-        mensagem.setSubject("MobiFix: código de verificação do e-mail");
-        mensagem.setText(
-                "Seu código de verificação do MobiFix é: "
-                        + codigo
-                        + "\n\n"
-                        + "Ele é válido por 10 minutos e só pode ser usado uma vez.\n"
-                        + "Não compartilhe este código. Se você não solicitou, ignore esta"
-                        + " mensagem.");
-        var sender = mail.getIfAvailable();
-        if (sender == null) {
-            throw new IllegalStateException("Envio SMTP não configurado.");
-        }
-        sender.send(mensagem);
+        this.email.codigo(email, codigo);
     }
 }
