@@ -49,6 +49,10 @@ public class SecurityConfiguration {
                                 .permitAll()
                                 .requestMatchers(
                                         org.springframework.http.HttpMethod.POST,
+                                        "/api/v1/notificacoes/dispositivos/{id}/revogar")
+                                .permitAll()
+                                .requestMatchers(
+                                        org.springframework.http.HttpMethod.POST,
                                         "/api/v1/autenticacao/senha/recuperar")
                                 .permitAll()
                                 .requestMatchers(
