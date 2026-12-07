@@ -9,17 +9,11 @@ import {
     useState,
     type ReactNode,
 } from 'react';
-import { AppState } from 'react-native';
 
 import { auth } from '../config/firebase';
 import { aguardarCadastro, atualizarVerificacao, mensagemErro } from '../services/authService';
 import { carregarSessao, type Sessao } from '../services/perfilService';
-import {
-    encerrarSessao,
-    MENSAGEM_SESSAO_EXPIRADA,
-    observarExpiracao,
-    validarSessao,
-} from '../services/sessionService';
+import { MENSAGEM_SESSAO_EXPIRADA, observarExpiracao } from '../services/sessionService';
 
 type Estado = {
     carregando: boolean;
@@ -74,8 +68,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
 
         try {
-            await validarSessao(usuario);
-
             const sessao = await carregarSessao();
 
             if (requisicao === geracao.current && auth.currentUser?.uid === usuario.uid) {
@@ -123,58 +115,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             pararAviso();
         };
     }, [carregar]);
-
-    useEffect(() => {
-        const usuario = estado.usuario;
-
-        if (!usuario) return;
-
-        let ativo = true;
-
-        let prazo = 0;
-
-        let timer: ReturnType<typeof setTimeout> | undefined;
-
-        const checar = async () => {
-            try {
-                if (prazo && Date.now() >= prazo) {
-                    await encerrarSessao(usuario.uid);
-
-                    return;
-                }
-
-                prazo = await validarSessao(usuario);
-
-                if (ativo) {
-                    if (timer) clearTimeout(timer);
-                    timer = setTimeout(
-                        () => {
-                            void encerrarSessao(usuario.uid).catch(checar);
-                        },
-                        Math.max(1, prazo - Date.now()),
-                    );
-                }
-            } catch {
-                if (ativo)
-                    timer = setTimeout(() => {
-                        void checar();
-                    }, 30_000);
-            }
-        };
-
-        void checar();
-
-        const observar = AppState.addEventListener('change', (situacao) => {
-            if (situacao === 'active') void checar();
-        });
-
-        return () => {
-            ativo = false;
-
-            if (timer) clearTimeout(timer);
-            observar.remove();
-        };
-    }, [estado.usuario, estado.carregando]);
 
     const recarregar = useCallback(() => carregar(auth.currentUser), [carregar]);
 

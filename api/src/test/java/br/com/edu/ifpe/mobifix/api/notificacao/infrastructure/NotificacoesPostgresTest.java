@@ -204,8 +204,7 @@ class NotificacoesPostgresTest {
                 usuario.firebaseId(),
                 instalacao,
                 "a".repeat(64),
-                "ExpoPushToken[" + instalacao.toString().replace("-", "") + "]",
-                Instant.now().plusSeconds(3600));
+                "ExpoPushToken[" + instalacao.toString().replace("-", "") + "]");
     }
 
     @Test
@@ -214,6 +213,16 @@ class NotificacoesPostgresTest {
         dispositivo(dados.cliente(), UUID.randomUUID());
         dispositivo(dados.prestador(), UUID.randomUUID());
         Agendamento item = reservar(dados);
+
+        LocalDate ontem = LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusDays(1);
+
+        em.flush();
+        jdbc.update("update agendamento set data = ? where id = ?", ontem, item.id());
+        jdbc.update(
+                "update horario_atendimento set data = ? where id = ?",
+                ontem,
+                dados.horario().id());
+        em.clear();
 
         agendamentos.confirmar(dados.prestador().firebaseId(), item.id());
         agendamentos.concluir(dados.prestador().firebaseId(), item.id());
@@ -309,8 +318,7 @@ class NotificacoesPostgresTest {
                                 dados.cliente().firebaseId(),
                                 instalacao,
                                 "b".repeat(64),
-                                "ExpoPushToken[qualqueroutrotokenvalido]",
-                                Instant.now().plusSeconds(300)));
+                                "ExpoPushToken[qualqueroutrotokenvalido]"));
     }
 
     @Test
@@ -353,7 +361,7 @@ class NotificacoesPostgresTest {
     }
 
     @Test
-    void reinstalacaoReutilizaTokenSomenteAposVinculoAnteriorExpirar() {
+    void reinstalacaoDaMesmaContaReutilizaTokenMasOutraContaNaoTomaVinculoAtivo() {
         Cenario dados = cenario();
 
         UUID anterior = UUID.randomUUID();
@@ -368,27 +376,60 @@ class NotificacoesPostgresTest {
                 NotificacaoException.class,
                 () ->
                         notificacoes.registrarDispositivo(
-                                dados.prestador().firebaseId(),
-                                nova,
-                                "b".repeat(64),
-                                token,
-                                Instant.now().plusSeconds(300)));
+                                dados.cliente().firebaseId(), nova, "b".repeat(64), token));
+
+        notificacoes.registrarDispositivo(
+                dados.prestador().firebaseId(), nova, "b".repeat(64), token);
+
+        assertFalse(dispositivos.findById(anterior).orElseThrow().isAtivo());
+        assertTrue(dispositivos.findById(nova).orElseThrow().isAtivo());
+    }
+
+    @Test
+    void servidorDefineValidadeDoAparelhoERenovaSemDependerDaSessao() throws Exception {
+        Cenario dados = cenario();
+
+        UUID instalacao = UUID.randomUUID();
+
+        String token = "ExpoPushToken[tokenregistrovalido123]";
+
+        when(verificador.verificar("prestador-push")).thenReturn(dados.prestador().firebaseId());
+
+        Instant antes = Instant.now();
+
+        mvc.perform(
+                        put("/api/v1/notificacoes/me/dispositivos/{id}", instalacao)
+                                .header("Authorization", "Bearer prestador-push")
+                                .contentType("application/json")
+                                .content(
+                                        "{\"segredo\":\"%s\",\"token\":\"%s\",\"expiraEm\":\"2000-01-01T00:00:00Z\"}"
+                                                .formatted("a".repeat(64), token)))
+                .andExpect(status().isOk());
+
+        var dispositivo = dispositivos.findById(instalacao).orElseThrow();
+
+        UUID vinculo = dispositivo.getVinculo();
+
+        assertTrue(dispositivo.getExpiraEm().isAfter(antes.plusSeconds(29 * 24 * 3600)));
+        assertTrue(dispositivo.getExpiraEm().isBefore(Instant.now().plusSeconds(31 * 24 * 3600)));
 
         em.flush();
         jdbc.update(
                 "update dispositivo_push set expira_em = ? where id = ?",
-                java.sql.Timestamp.from(Instant.now().minusSeconds(60)),
-                anterior);
+                java.sql.Timestamp.from(Instant.now().plusSeconds(6 * 3600)),
+                instalacao);
         em.clear();
 
-        notificacoes.registrarDispositivo(
-                dados.prestador().firebaseId(),
-                nova,
-                "b".repeat(64),
-                token,
-                Instant.now().plusSeconds(300));
+        UUID renovado =
+                notificacoes.registrarDispositivo(
+                        dados.prestador().firebaseId(), instalacao, "a".repeat(64), token);
 
-        assertFalse(dispositivos.findById(anterior).orElseThrow().isAtivo());
-        assertTrue(dispositivos.findById(nova).orElseThrow().isAtivo());
+        assertEquals(vinculo, renovado);
+        assertTrue(
+                dispositivos
+                        .findById(instalacao)
+                        .orElseThrow()
+                        .getExpiraEm()
+                        .isAfter(Instant.now().plusSeconds(29 * 24 * 3600)));
     }
 }

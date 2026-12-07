@@ -141,6 +141,13 @@ export function PushProvider({ children }: { children: ReactNode }) {
             void registrar(false);
         }, 0);
 
+        const renovacao = setInterval(
+            () => {
+                if (AppState.currentState === 'active') void registrar(false);
+            },
+            24 * 60 * 60 * 1000,
+        );
+
         const observar = AppState.addEventListener('change', (estado) => {
             if (estado === 'active') void registrar(false);
         });
@@ -164,6 +171,7 @@ export function PushProvider({ children }: { children: ReactNode }) {
         return () => {
             ativo = false;
             clearTimeout(inicio);
+            clearInterval(renovacao);
             observar.remove();
             removerToken?.();
             void desativarPush().catch(() => undefined);

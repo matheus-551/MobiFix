@@ -5,6 +5,8 @@ import br.com.edu.ifpe.mobifix.api.notificacao.domain.model.PaginaNotificacoes;
 import br.com.edu.ifpe.mobifix.api.notificacao.infrastructure.transaction.NotificacoesTransacionais;
 import br.com.edu.ifpe.mobifix.api.shared.infrastructure.security.IdentidadeAtual;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -26,7 +28,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Instant;
 import java.util.UUID;
 
 @Tag(name = "Notificações", description = "Histórico privado e registro de aparelhos Android")
@@ -72,11 +73,7 @@ public class NotificacaoController {
             @PathVariable UUID instalacaoId, @Valid @RequestBody RegistrarDispositivo request) {
         UUID vinculo =
                 notificacoes.registrarDispositivo(
-                        identidade.firebaseId(),
-                        instalacaoId,
-                        request.segredo(),
-                        request.token(),
-                        request.expiraEm());
+                        identidade.firebaseId(), instalacaoId, request.segredo(), request.token());
 
         return new VinculoDispositivo(vinculo);
     }
@@ -92,7 +89,7 @@ public class NotificacaoController {
             summary = "Revogar o vínculo do aparelho",
             description =
                     "Exige o segredo da instalação e o vínculo atual. Permite logout após expirar a"
-                        + " sessão; não retorna dados da conta.")
+                            + " sessão; não retorna dados da conta.")
     @PostMapping("/dispositivos/{instalacaoId}/revogar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revogar(
@@ -105,10 +102,10 @@ public class NotificacaoController {
     public record RevogarDispositivo(
             @NotNull @Pattern(regexp = "[a-f0-9]{64}") String segredo, @NotNull UUID vinculo) {}
 
+    @JsonIgnoreProperties("expiraEm")
     public record RegistrarDispositivo(
             @NotNull @Pattern(regexp = "[a-f0-9]{64}") String segredo,
-            @NotNull @Size(max = 250) String token,
-            @NotNull Instant expiraEm) {}
+            @NotNull @Size(max = 250) String token) {}
 
     public record DesvincularDispositivo(
             @NotNull @Pattern(regexp = "[a-f0-9]{64}") String segredo) {}

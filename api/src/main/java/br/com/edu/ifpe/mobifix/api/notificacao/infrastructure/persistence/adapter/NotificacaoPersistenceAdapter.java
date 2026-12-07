@@ -110,11 +110,13 @@ public class NotificacaoPersistenceAdapter implements NotificacaoPort {
                 .findByToken(token)
                 .filter(outro -> !outro.getId().equals(instalacaoId))
                 .ifPresent(outro -> {
-                    if (outro.isAtivo() && outro.getExpiraEm().isAfter(agora)) {
+                    if (outro.isAtivo()
+                            && outro.getExpiraEm().isAfter(agora)
+                            && !outro.getUsuario().getId().equals(usuarioId)) {
                         throw new NotificacaoException(
                                 409,
                                 "Token vinculado a outra instalação ativa. Saia da conta anterior"
-                                    + " ou aguarde a sessão expirar.");
+                                        + " ou aguarde o vínculo anterior vencer.");
                     }
 
                     outro.liberarToken();

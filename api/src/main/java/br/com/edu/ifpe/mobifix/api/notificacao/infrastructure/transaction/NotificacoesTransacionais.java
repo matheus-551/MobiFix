@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.UUID;
 
 @Service
@@ -73,8 +72,8 @@ public class NotificacoesTransacionais implements NotificacoesEventos {
 
     @Transactional
     public UUID registrarDispositivo(
-            String firebaseId, UUID instalacaoId, String segredo, String token, Instant expiraEm) {
-        return regras.registrarDispositivo(firebaseId, instalacaoId, segredo, token, expiraEm);
+            String firebaseId, UUID instalacaoId, String segredo, String token) {
+        return regras.registrarDispositivo(firebaseId, instalacaoId, segredo, token);
     }
 
     @Transactional

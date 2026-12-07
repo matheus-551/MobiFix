@@ -5,7 +5,6 @@ import type { User } from 'firebase/auth';
 import { Platform } from 'react-native';
 
 import { auth } from '../config/firebase';
-import { vencimentoSessao } from '../utils/sessionPolicy';
 import { api, enderecoApi } from './api';
 
 const CHAVE_INSTALACAO = 'mobifix.push.instalacao.v1';
@@ -146,14 +145,12 @@ export function ativarPush(usuario: User, solicitarPermissao: boolean): Promise<
         if (auth.currentUser?.uid !== usuario.uid || versao !== versaoConta)
             return 'Entre novamente para ativar as notificações.';
 
-        const prazo = vencimentoSessao((await usuario.getIdTokenResult()).authTime);
-
         const item = await instalacao();
 
         const resposta = await api<{ vinculo: string }>(`/notificacoes/me/dispositivos/${item.id}`, {
             method: 'PUT',
             uidEsperado: usuario.uid,
-            body: { segredo: item.segredo, token: token.data, expiraEm: new Date(prazo).toISOString() },
+            body: { segredo: item.segredo, token: token.data },
         });
 
         const registro = JSON.stringify({ ...item, vinculo: resposta.vinculo });
@@ -167,7 +164,7 @@ export function ativarPush(usuario: User, solicitarPermissao: boolean): Promise<
 
         await AsyncStorage.setItem(CHAVE_INSTALACAO, registro);
 
-        return 'Notificações ativadas neste aparelho durante sua sessão.';
+        return 'Notificações ativadas neste aparelho.';
     });
 }
 

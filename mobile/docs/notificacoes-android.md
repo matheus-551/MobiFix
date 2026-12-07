@@ -72,8 +72,8 @@ O build remoto verifica a presença do ID Expo e do arquivo Firebase correto. Se
 4. Aprove, cancele, reagende e conclua atendimentos válidos. Confira os avisos dos dois perfis. Teste uma avaliação nova e confira o aviso do prestador; editar a avaliação não deve duplicá-lo.
 5. Negue a permissão: o histórico deve continuar disponível, inclusive marcar como lida e paginação. Reative a permissão nas configurações Android e atualize o registro na tela.
 6. Saia da conta e entre com outra no mesmo aparelho. Um aviso antigo não pode abrir dados da conta anterior. Repita saindo sem internet e depois reconectando. A revogação pendente é retomada no próximo registro.
-7. Confira a expiração da sessão de cinco horas. O registro do aparelho utiliza o vencimento do login original e não o prolonga quando o token é renovado. Entre novamente para voltar a receber push.
-8. Mantenha a API temporariamente indisponível: o app deve informar a falha. Envios já gravados são retomados quando a API volta, desde que a sessão/dispositivo ainda sejam válidos e o evento não tenha mais de 24 horas.
+7. Confira que o login e o push continuam válidos após cinco horas. O prazo do aparelho é calculado pela API: 30 dias desde o último registro, renovados na abertura, no retorno ao app e diariamente enquanto ele permanece em primeiro plano. Logout continua desvinculando o aparelho; esse prazo não encerra a sessão Firebase.
+8. Mantenha a API temporariamente indisponível: o app deve informar a falha. Envios já gravados são retomados quando a API volta, desde que a conta e vínculo do dispositivo ainda sejam válidos e o evento não tenha mais de 24 horas.
 
 Não use **Forçar parada** do Android como equivalente a fechar o aplicativo: o sistema pode bloquear notificações até a próxima abertura. Economia de bateria, falta de conexão ou configurações do aparelho também podem atrasar o aviso.
 
@@ -83,6 +83,8 @@ O transporte usa Expo Push e FCM sem contratação de outro servidor. Consulte a
 
 O worker consulta a fila a cada 30 segundos, processa até dez itens por rodada e faz até oito tentativas por fase com espera crescente. Após o ticket Expo, consulta o recibo a partir de 15 minutos. O estado `ACEITO_PROVEDOR` significa aceitação pelo provedor, não comprovação de leitura no aparelho. Em falha após aceitação externa pode ocorrer aviso repetido; o histórico é o registro persistente da operação.
 
-O corpo do push é genérico e contém somente os IDs do aviso e do destinatário. O detalhe é consultado com autenticação. Logout e troca de conta revogam o vínculo; avisos já entregues ao sistema operacional não podem ser recolhidos com garantia. Se o logout ocorrer offline, a revogação pode aguardar reconexão ou o vencimento da sessão, e um aviso genérico ainda pode aparecer nesse intervalo.
+O corpo do push é genérico e contém somente os IDs do aviso e do destinatário. O detalhe é consultado com autenticação. Logout e troca de conta revogam o vínculo; avisos já entregues ao sistema operacional não podem ser recolhidos com garantia. Se o logout ocorrer offline, a revogação pode aguardar reconexão ou o vencimento do vínculo do aparelho, e um aviso genérico ainda pode aparecer nesse intervalo.
 
 Referências: [configuração Expo](https://docs.expo.dev/push-notifications/push-notifications-setup/), [envio e recibos](https://docs.expo.dev/push-notifications/sending-notifications/), [APK interno](https://docs.expo.dev/build-reference/apk/).
+
+O prazo de 30 dias vale para o vínculo do aparelho, sem limitar a sessão. Uma reinstalação autenticada na mesma conta pode substituir o registro anterior do mesmo token. Outra conta não pode tomar um token ainda vinculado a uma instalação ativa sem a identificação dessa instalação. A API ignora o campo legado `expiraEm`, caso um cliente antigo ainda o envie.

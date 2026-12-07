@@ -97,7 +97,7 @@ public class GerenciarNotificacoes implements NotificacoesEventos {
     }
 
     public UUID registrarDispositivo(
-            String firebaseId, UUID instalacaoId, String segredo, String token, Instant expiraEm) {
+            String firebaseId, UUID instalacaoId, String segredo, String token) {
         Instant agora = clock.instant();
 
         validarSegredo(segredo);
@@ -107,13 +107,11 @@ public class GerenciarNotificacoes implements NotificacoesEventos {
             throw new NotificacaoException(400, "Informe um token Expo válido.");
         }
 
-        if (instalacaoId == null
-                || expiraEm == null
-                || !expiraEm.isAfter(agora)
-                || expiraEm.isAfter(agora.plus(Duration.ofHours(5)))) {
-            throw new NotificacaoException(
-                    400, "Informe uma instalação e um prazo de sessão válido.");
+        if (instalacaoId == null) {
+            throw new NotificacaoException(400, "Informe uma instalação válida.");
         }
+
+        Instant expiraEm = agora.plus(Duration.ofDays(30));
 
         return port.registrarDispositivo(
                 usuario(firebaseId).id(), instalacaoId, segredo, token, expiraEm, agora);

@@ -58,10 +58,6 @@ test('logout desvincula uma vez mesmo com encerramentos simultâneos', async () 
 });
 
 test('troca de conta durante obtenção do token impede registrar o aparelho antigo', async () => {
-    const storage = new Map();
-
-    const auth = { currentUser: { uid: 'conta-antiga' } };
-
     let entregarToken;
 
     const token = new Promise((resolve) => {
@@ -74,7 +70,47 @@ test('troca de conta durante obtenção do token impede registrar o aparelho ant
         iniciouToken = resolve;
     });
 
-    const { ativarPush, desativarPush } = carregar(
+    const contexto = montarPush({
+        obterToken: () => {
+            iniciouToken();
+
+            return token;
+        },
+        enviar: () => assert.fail('não deve vincular a conta anterior'),
+    });
+
+    const registro = contexto.ativarPush(contexto.auth.currentUser, false);
+
+    await iniciado;
+    await contexto.desativarPush();
+    contexto.auth.currentUser = { uid: 'conta-nova' };
+    entregarToken({ data: 'ExpoPushToken[tokenanterior123]' });
+
+    assert.match(await registro, /Entre novamente/);
+});
+
+test('registro e renovação não consultam a idade do login nem enviam vencimento ao servidor', async () => {
+    const contexto = montarPush();
+
+    contexto.auth.currentUser.getIdTokenResult = () => assert.fail('não deve impor prazo ao login');
+
+    await contexto.ativarPush(contexto.auth.currentUser, false);
+    await contexto.ativarPush(contexto.auth.currentUser, false);
+
+    assert.equal(contexto.chamadas.length, 2);
+    assert.equal(contexto.chamadas[0].url, contexto.chamadas[1].url);
+    assert.equal(contexto.chamadas[0].opcoes.uidEsperado, 'conta-antiga');
+    assert.deepEqual(Object.keys(contexto.chamadas[0].opcoes.body).sort(), ['segredo', 'token']);
+});
+
+function montarPush(opcoes = {}) {
+    const storage = new Map();
+
+    const auth = { currentUser: { uid: 'conta-antiga' } };
+
+    const chamadas = [];
+
+    const servico = carregar(
         'src/services/pushService.ts',
         {
             '@react-native-async-storage/async-storage': {
@@ -90,22 +126,28 @@ test('troca de conta durante obtenção do token impede registrar o aparelho ant
                 default: { executionEnvironment: 'standalone' },
                 ExecutionEnvironment: { StoreClient: 'storeClient' },
             },
-            'expo-crypto': {},
+            'expo-crypto': {
+                getRandomBytesAsync: async () => new Uint8Array(32).fill(10),
+                randomUUID: () => '11111111-1111-4111-8111-111111111111',
+            },
             'react-native': { Platform: { OS: 'android' } },
             '../config/firebase': { auth },
             './api': {
-                api: () => assert.fail('não deve vincular a conta anterior'),
+                api:
+                    opcoes.enviar ??
+                    (async (url, opcoes) => {
+                        chamadas.push({ url, opcoes });
+
+                        return { vinculo: '22222222-2222-4222-8222-222222222222' };
+                    }),
                 enderecoApi: (caminho) => caminho,
             },
             'expo-notifications': {
                 AndroidImportance: { DEFAULT: 3 },
                 setNotificationChannelAsync: async () => undefined,
                 getPermissionsAsync: async () => ({ granted: true }),
-                getExpoPushTokenAsync: () => {
-                    iniciouToken();
-
-                    return token;
-                },
+                getExpoPushTokenAsync:
+                    opcoes.obterToken ?? (async () => ({ data: 'ExpoPushToken[tokenregistro123]' })),
             },
         },
         {
@@ -115,12 +157,5 @@ test('troca de conta durante obtenção do token impede registrar o aparelho ant
         },
     );
 
-    const registro = ativarPush(auth.currentUser, false);
-
-    await iniciado;
-    await desativarPush();
-    auth.currentUser = { uid: 'conta-nova' };
-    entregarToken({ data: 'ExpoPushToken[tokenanterior123]' });
-
-    assert.match(await registro, /Entre novamente/);
-});
+    return { ...servico, auth, chamadas };
+}

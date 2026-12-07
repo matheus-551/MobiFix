@@ -57,49 +57,34 @@ import java.util.UUID;
 @Transactional
 class AgendamentoPostgresTest {
 
-    @Autowired
-    Agendamentos agendamentos;
+    @Autowired Agendamentos agendamentos;
 
-    @Autowired
-    AgendamentoJpaRepository reservas;
+    @Autowired AgendamentoJpaRepository reservas;
 
-    @Autowired
-    GerenciarAgenda agenda;
+    @Autowired GerenciarAgenda agenda;
 
-    @Autowired
-    UsuarioRepository usuarios;
+    @Autowired UsuarioRepository usuarios;
 
-    @Autowired
-    VeiculoRepository veiculos;
+    @Autowired VeiculoRepository veiculos;
 
-    @Autowired
-    PerfilPrestadorRepository perfis;
+    @Autowired PerfilPrestadorRepository perfis;
 
-    @Autowired
-    HorarioAtendimentoRepository horarios;
+    @Autowired HorarioAtendimentoRepository horarios;
 
-    @Autowired
-    TipoVeiculoRepository tipos;
+    @Autowired TipoVeiculoRepository tipos;
 
-    @Autowired
-    EspecialidadeRepository especialidades;
+    @Autowired EspecialidadeRepository especialidades;
 
-    @Autowired
-    WebApplicationContext context;
-    @MockitoBean
-    VerificadorTokenFirebase verificador;
+    @Autowired WebApplicationContext context;
+    @MockitoBean VerificadorTokenFirebase verificador;
 
-    @Autowired
-    private EntityManager entityManager;
+    @Autowired private EntityManager entityManager;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    @Autowired private JdbcTemplate jdbc;
 
-    @Autowired
-    private AgendamentoSchemaInitializer indice;
+    @Autowired private AgendamentoSchemaInitializer indice;
 
-    @Autowired
-    private AvaliacoesTransacionais avaliacoes;
+    @Autowired private AvaliacoesTransacionais avaliacoes;
 
     private MockMvc mvc;
 
@@ -565,7 +550,7 @@ class AgendamentoPostgresTest {
     }
 
     @Test
-    void concluirPreservaHistoricoENaoPermiteCancelarAposInicio() throws Exception {
+    void concluirPreservaHistoricoEClienteNaoCancelaConfirmadoAposInicio() throws Exception {
         var reserva = agendamentos.criar(cliente.firebaseId(), command(veiculo));
         agendamentos.confirmar(profissional.firebaseId(), reserva.id());
         var ontem = LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusDays(1);
@@ -584,7 +569,7 @@ class AgendamentoPostgresTest {
                                 .header("Authorization", "Bearer prestador")
                                 .accept("application/hal+json"))
                 .andExpect(jsonPath("$._links.concluir").exists())
-                .andExpect(jsonPath("$._links.cancelar").doesNotExist());
+                .andExpect(jsonPath("$._links.cancelar").exists());
         mvc.perform(
                         patch("/api/v1/agendamentos/{id}/concluir", reserva.id())
                                 .header("Authorization", "Bearer prestador"))
@@ -1109,5 +1094,42 @@ class AgendamentoPostgresTest {
                         delete("/api/v1/avaliacoes/{id}", avaliacao.id())
                                 .header("Authorization", "Bearer cliente"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void pendentesAtrasadosPermitemConfirmacaoRecusaECancelamentoDoCliente() throws Exception {
+        var aprovar = agendamentos.criar(cliente.firebaseId(), command(veiculo));
+        var recusar = agendamentos.criar(cliente.firebaseId(), command(carro(cliente)));
+        var cancelar = agendamentos.criar(cliente.firebaseId(), command(carro(cliente)));
+        var ontem = LocalDate.now(ZoneId.of("America/Sao_Paulo")).minusDays(1);
+
+        jdbc.update("update agendamento set data = ? where horario_id = ?", ontem, horario.id());
+        jdbc.update("update horario_atendimento set data = ? where id = ?", ontem, horario.id());
+        entityManager.clear();
+
+        mvc.perform(
+                        get("/api/v1/agendamentos/{id}", aprovar.id())
+                                .header("Authorization", "Bearer prestador")
+                                .accept("application/hal+json"))
+                .andExpect(jsonPath("$._links.confirmar").exists())
+                .andExpect(jsonPath("$._links.cancelar").exists());
+        mvc.perform(
+                        patch("/api/v1/agendamentos/{id}/confirmar", aprovar.id())
+                                .header("Authorization", "Bearer prestador"))
+                .andExpect(status().isOk());
+        mvc.perform(
+                        patch("/api/v1/agendamentos/{id}/cancelar", recusar.id())
+                                .header("Authorization", "Bearer prestador"))
+                .andExpect(status().isOk());
+        mvc.perform(
+                        patch("/api/v1/agendamentos/{id}/cancelar", cancelar.id())
+                                .header("Authorization", "Bearer cliente"))
+                .andExpect(status().isOk());
+        assertEquals(1, reservas.countByHorario_Id(horario.id()));
+        mvc.perform(
+                        patch("/api/v1/agendamentos/{id}/cancelar", aprovar.id())
+                                .header("Authorization", "Bearer prestador"))
+                .andExpect(status().isOk());
+        assertEquals(0, reservas.countByHorario_Id(horario.id()));
     }
 }

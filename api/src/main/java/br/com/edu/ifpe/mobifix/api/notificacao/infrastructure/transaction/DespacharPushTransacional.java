@@ -53,7 +53,7 @@ public class DespacharPushTransacional {
                 dispositivos.findById(envio.getDispositivo().getId()).orElseThrow();
 
         if (!podeEnviar(envio, dispositivo, agora)) {
-            envio.finalizar(Estado.CANCELADO, "VINCULO_OU_SESSAO_INATIVA");
+            envio.finalizar(Estado.CANCELADO, "VINCULO_OU_CONTA_INATIVA");
             return true;
         }
 

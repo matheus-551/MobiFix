@@ -10,7 +10,8 @@ import org.springframework.mail.MailException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = VerificacaoEmailController.class)
+@RestControllerAdvice(
+        assignableTypes = {VerificacaoEmailController.class, RecuperacaoSenhaController.class})
 public class VerificacaoEmailExceptionHandler {
 
     @ExceptionHandler(VerificacaoEmailException.class)
@@ -34,7 +35,7 @@ public class VerificacaoEmailExceptionHandler {
     public ProblemDetail indisponivel(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(
                 HttpStatus.SERVICE_UNAVAILABLE,
-                "Não foi possível concluir a verificação ou enviar o e-mail agora. Tente novamente"
+                "Não foi possível concluir a solicitação ou enviar o e-mail agora. Tente novamente"
                         + " mais tarde.");
     }
 }

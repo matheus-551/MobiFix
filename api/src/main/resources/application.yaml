@@ -40,6 +40,7 @@ app:
     enabled: ${PUSH_ENABLED:false}
     access-token: ${EXPO_PUSH_ACCESS_TOKEN:}
     interval-ms: ${PUSH_INTERVAL_MS:30000}
+  web-url: ${WEB_APP_URL:}
   email-verification:
     secret: ${VERIFICATION_CODE_SECRET:}
     from: ${SMTP_FROM:${SMTP_USERNAME:}}
