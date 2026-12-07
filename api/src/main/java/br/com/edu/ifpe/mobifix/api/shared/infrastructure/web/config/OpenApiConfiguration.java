@@ -150,6 +150,18 @@ public class OpenApiConfiguration {
                                                                         "/api/v1/prestadores/{id}")
                                                                 || path.equals(
                                                                         "/api/v1/prestadores/{prestadorId}/horarios")));
+                                        if (method == PathItem.HttpMethod.POST
+                                                && path.equals(
+                                                        "/api/v1/autenticacao/senha/recuperar")) {
+                                            protegida = false;
+                                        }
+
+                                        if (method == PathItem.HttpMethod.POST
+                                                && path.equals(
+                                                        "/api/v1/notificacoes/dispositivos/{instalacaoId}/revogar")) {
+                                            protegida = false;
+                                        }
+
                                         if (protegida) {
                                             operation.addSecurityItem(
                                                     new io.swagger.v3.oas.models.security
@@ -467,10 +479,11 @@ public class OpenApiConfiguration {
                     + "Exige conta ativa e ID token Firebase. Somente clientes criam reservas e o"
                     + " veículo deve pertencer à conta autenticada. O prestador precisa atender o"
                     + " veículo e a especialidade. PENDENTE e CONFIRMADO ocupam vaga. Confirmação:"
-                    + " somente prestador, PENDENTE antes do início. Cancelamento: cliente ou"
-                    + " prestador envolvido, PENDENTE ou CONFIRMADO antes do início; libera vaga e"
-                    + " permite nova reserva do veículo, preservando histórico. Conclusão: somente"
-                    + " prestador, CONFIRMADO independentemente do horário. Datas no fuso"
+                    + " somente prestador, PENDENTE mesmo após o início. Cancelamento: cliente ou"
+                    + " prestador envolvido; cliente cancela PENDENTE a qualquer hora ou CONFIRMADO"
+                    + " antes do início. Prestador cancela ambos sem restrição de horário; libera"
+                    + " vaga e permite nova reserva do veículo, preservando histórico. Conclusão:"
+                    + " somente prestador, CONFIRMADO independentemente do horário. Datas no fuso"
                     + " America/Sao_Paulo. Confirmar, cancelar e concluir são PATCH sem corpo e"
                     + " registram responsável e instante. Repetições e transições inválidas"
                     + " retornam 409; prazo inválido retorna 422; ação de prestador por cliente"

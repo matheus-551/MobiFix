@@ -70,6 +70,9 @@ A tela de verificação recebe um código numérico de seis dígitos. O envio/re
 
 O código vence em dez minutos. Cada novo envio substitui o anterior; o backend impõe intervalo de 60 segundos, cinco envios por hora, dez por dia UTC e cinco tentativas por código. A tela exibe o intervalo retornado pela API, inclusive após recarregamento e erros 429. Depois da confirmação, o web recarrega o usuário Firebase e renova o token antes de liberar o painel. Contas já confirmadas continuam válidas e recuperação de senha utiliza seu fluxo separado.
 
-A sessão termina após cinco horas desde o login, inclusive com “Manter conectado” marcado. A renovação automática de token não reinicia esse prazo. O web encerra a sessão ao atingir o limite ou ao retornar/reabrir após o vencimento, e a API também recusa tokens cujo login ultrapassou cinco horas. O login exibe uma mensagem de sessão encerrada. Um novo login inicia outro período de cinco horas.
+A sessão não possui limite fixo de duração. Manter conectado utiliza persistência local do Firebase; desmarcado, utiliza persistência da sessão do navegador. O SDK renova os tokens. Logout e credenciais revogadas continuam encerrando o acesso.
 
 Para publicar, configure primeiro o SMTP e o segredo na EC2, depois publique a API e o web. Não há novas variáveis privadas na Vercel. O teste de recebimento real deve ser feito depois de configurar o Gmail; os testes automatizados não enviam mensagens.
+
+
+A recuperação de senha é enviada pelo SMTP da API; configure `WEB_APP_URL` no servidor. A agenda do prestador utiliza calendário mensal com disponibilidade real e gerenciamento por dia. Criar e editar horários não bloqueia os demais dias. Pendências com horário ultrapassado são sinalizadas e podem ser resolvidas manualmente.

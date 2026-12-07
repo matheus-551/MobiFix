@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { PushProvider } from '../context/PushContext';
 import EstadoConsulta from '../components/EstadoConsulta';
 import Tela from '../components/Tela';
 import BotaoSair from '../components/BotaoSair';
@@ -85,9 +86,10 @@ export default function RootLayout() {
     return (
         <SafeAreaProvider>
             <AuthProvider>
-                <StatusBar style="dark" />
-
-                <Navegacao />
+                <PushProvider>
+                    <StatusBar style="dark" />
+                    <Navegacao />
+                </PushProvider>
             </AuthProvider>
         </SafeAreaProvider>
     );

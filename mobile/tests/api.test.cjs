@@ -179,20 +179,6 @@ test('URL ausente não produz requisição para endereço incorreto', async () =
     await assert.rejects(api('/usuarios/me'), (e) => e.status === 0 && e.message.includes('endereço'));
 });
 
-test('expiração informada pelo servidor encerra a sessão sem repetir a escrita', async () => {
-    let chamadas = 0;
-
-    const ctx = montar(async () => {
-        chamadas++;
-
-        return resposta(401, { code: 'SESSION_EXPIRED' });
-    });
-
-    await assert.rejects(ctx.api('/agendamentos', { method: 'POST' }), (e) => e.status === 401);
-    assert.equal(chamadas, 1);
-    assert.equal(ctx.auth.currentUser, null);
-});
-
 test('envio de foto mantém multipart e cooldown do servidor é preservado', async () => {
     const body = new FormData();
 

@@ -44,3 +44,10 @@ yarn-error.*
 .env
 .env.*
 !.env.example
+
+# Credenciais e artefatos locais de push/build
+google-services*.json
+GoogleService-Info*.plist
+credentials.json
+*.apk
+*.aab

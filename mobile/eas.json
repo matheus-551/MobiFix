@@ -1,0 +1,20 @@
+{
+    "cli": {
+        "appVersionSource": "local"
+    },
+    "build": {
+        "homologacao": {
+            "distribution": "internal",
+            "developmentClient": false,
+            "node": "24.12.0",
+            "environment": "preview",
+            "android": {
+                "buildType": "apk"
+            },
+            "env": {
+                "EXPO_PUBLIC_API_URL": "https://mobifix-api-4827.duckdns.org/api/v1",
+                "EXPO_PUBLIC_PUSH_ENABLED": "true"
+            }
+        }
+    }
+}

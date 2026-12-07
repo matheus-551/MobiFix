@@ -48,6 +48,14 @@ public class SecurityConfiguration {
                                         "/v3/api-docs/**")
                                 .permitAll()
                                 .requestMatchers(
+                                        org.springframework.http.HttpMethod.POST,
+                                        "/api/v1/notificacoes/dispositivos/{id}/revogar")
+                                .permitAll()
+                                .requestMatchers(
+                                        org.springframework.http.HttpMethod.POST,
+                                        "/api/v1/autenticacao/senha/recuperar")
+                                .permitAll()
+                                .requestMatchers(
                                         "/api/v1/prestadores/me", "/api/v1/prestadores/me/**")
                                 .authenticated()
                                 .requestMatchers(
