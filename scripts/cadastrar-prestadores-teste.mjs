@@ -8,6 +8,10 @@
  *   API_URL               (padrão http://localhost:8080)
  *   SENHA_PRESTADORES     (padrão Teste@12345)
  *   DOMINIO_EMAIL         (padrão teste.mobifix.com) -> prestador01@teste.mobifix.com ...
+ *   INTERVALO_MS          (padrão 3000) pausa entre um prestador e o próximo
+ *
+ * Cada prestador é criado no Firebase (conta) E no banco (via API: usuário + perfil profissional), um de cada vez.
+ * Se o Firebase for criado e a API falhar, rode o script de novo: a conta é reaproveitada e o cadastro no banco é concluído.
  *
  * Pode rodar mais de uma vez: contas e perfis que já existem são ignorados.
  * A chave web do Firebase (FIREBASE_WEB_API_KEY) é a "apiKey" pública do projeto, a mesma usada pelo web e pelo mobile.
@@ -19,6 +23,9 @@ const SENHA = process.env.SENHA_PRESTADORES ?? "Teste@12345";
 const DOMINIO = process.env.DOMINIO_EMAIL ?? "teste.mobifix.com";
 const AUTH_URL = process.env.FIREBASE_AUTH_URL ?? "https://identitytoolkit.googleapis.com/v1";
 const QUANTIDADE = Number(process.argv[2] ?? 30);
+const INTERVALO_MS = Number(process.env.INTERVALO_MS ?? 3000);
+const ESPERA_LIMITE_FIREBASE_MS = Number(process.env.ESPERA_LIMITE_FIREBASE_MS ?? 60000);
+const pausa = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
 
 if (!CHAVE) {
   console.error("Defina FIREBASE_WEB_API_KEY (apiKey do Firebase do projeto).");
@@ -69,7 +76,7 @@ async function json(resposta) {
   try { return texto ? JSON.parse(texto) : {}; } catch { return { raw: texto }; }
 }
 
-async function tokenFirebase(email) {
+async function tokenFirebase(email, tentativa = 1) {
   const corpo = JSON.stringify({ email, password: SENHA, returnSecureToken: true });
   const cabecalho = { "Content-Type": "application/json" };
   let r = await fetch(`${AUTH_URL}/accounts:signUp?key=${CHAVE}`, { method: "POST", headers: cabecalho, body: corpo });
@@ -78,7 +85,15 @@ async function tokenFirebase(email) {
     r = await fetch(`${AUTH_URL}/accounts:signInWithPassword?key=${CHAVE}`, { method: "POST", headers: cabecalho, body: corpo });
     dados = await json(r);
   }
-  if (!r.ok) throw new Error(`Firebase: ${dados?.error?.message ?? r.status}`);
+  if (!r.ok) {
+    const motivo = dados?.error?.message ?? String(r.status);
+    if (motivo.startsWith("TOO_MANY_ATTEMPTS") && tentativa === 1) {
+      console.warn(`Firebase pediu para aguardar; esperando ${ESPERA_LIMITE_FIREBASE_MS / 1000}s e tentando de novo...`);
+      await pausa(ESPERA_LIMITE_FIREBASE_MS);
+      return tokenFirebase(email, 2);
+    }
+    throw new Error(`Firebase: ${motivo}`);
+  }
   return dados.idToken;
 }
 
@@ -129,8 +144,9 @@ for (let i = 0; i < QUANTIDADE; i++) {
     falhas++;
     console.error(`FALHOU ${p.email}: ${erro.message}`);
   }
-  await new Promise((resolver) => setTimeout(resolver, 300));
+  if (i < QUANTIDADE - 1) await pausa(INTERVALO_MS);
 }
 
-console.log(`\nResumo: ${criados} criados, ${ignorados} já existiam, ${falhas} falhas. Senha das contas: ${SENHA}`);
+console.log(`\nIntervalo usado entre prestadores: ${INTERVALO_MS / 1000}s`);
+console.log(`Resumo: ${criados} criados, ${ignorados} já existiam, ${falhas} falhas. Senha das contas: ${SENHA}`);
 process.exit(falhas > 0 ? 1 : 0);

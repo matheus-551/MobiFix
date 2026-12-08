@@ -106,23 +106,19 @@ docker compose up -d
 docker compose ps
 ```
 
-**API** (variáveis do `api/README.md`; o Firebase é obrigatório para validar tokens):
+**API** — configure pelo arquivo `api/.env` (não vai para o Git; o modelo é o `api/.env.example`):
 
 ```bash
 cd api
-export FIREBASE_PROJECT_ID=mobifix-59380                       # o mesmo projeto do web/mobile
-export GOOGLE_APPLICATION_CREDENTIALS=/caminho/conta-servico.json
-export CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8081
-./mvnw spring-boot:run
+cp .env.example .env              # PowerShell: Copy-Item .env.example .env
+# edite o .env: FIREBASE_PROJECT_ID, GOOGLE_APPLICATION_CREDENTIALS, SMTP_*, VERIFICATION_CODE_SECRET, CORS_ALLOWED_ORIGINS
+./mvnw spring-boot:run            # Windows: .\mvnw.cmd spring-boot:run (sempre de dentro da pasta api)
 ```
 
-```powershell
-cd api
-$env:FIREBASE_PROJECT_ID = 'mobifix-59380'
-$env:GOOGLE_APPLICATION_CREDENTIALS = 'C:\credenciais\mobifix-service-account.json'
-$env:CORS_ALLOWED_ORIGINS = 'http://localhost:3000,http://localhost:8081'
-.\mvnw.cmd spring-boot:run
-```
+Regras do `.env`: `CHAVE=valor`, sem aspas e sem espaços ao redor do `=`; caminhos do Windows com **barra normal**
+(`C:/credenciais/arquivo.json`), pois a barra invertida é caractere de escape. Variáveis definidas no terminal
+(`$env:NOME`) têm prioridade sobre o `.env`. Se o `.env` não existir, a API sobe normalmente com os padrões (e reclama do
+segredo/SMTP quando o envio de código for usado).
 
 **Web:**
 
@@ -188,3 +184,27 @@ cd mobile && npm run typecheck && npm run lint && npm test
 ```
 
 No Windows (PowerShell) use `.\mvnw.cmd` e `npm.cmd`.
+
+## 6. Prestadores de teste (para experimentar o assistente)
+
+Dois jeitos de cadastrar 30 prestadores. Em ambos, a API precisa já ter subido uma vez (cria as tabelas e o catálogo).
+
+**Firebase + banco ao mesmo tempo** (as contas fazem login; 3 segundos entre cada prestador):
+
+```bash
+cd MobiFix                      # raiz do repositório
+export FIREBASE_WEB_API_KEY=<apiKey do Firebase do projeto>   # PowerShell: $env:FIREBASE_WEB_API_KEY = '...'
+node scripts/cadastrar-prestadores-teste.mjs 30
+```
+
+Cria a conta no Firebase e, em seguida, o usuário e o perfil profissional pela API (`POST /usuarios` e `POST /prestadores/me/perfil`).
+Se algum falhar no meio, rode de novo: contas e cadastros existentes são reaproveitados. Variáveis opcionais: `API_URL`,
+`SENHA_PRESTADORES` (padrão `Teste@12345`), `DOMINIO_EMAIL` e `INTERVALO_MS` (padrão 3000).
+
+**Só no banco** (sem conta Firebase; aparecem na busca, mas ninguém faz login com eles):
+
+```bash
+cd api
+docker compose cp ../scripts/seed-prestadores-teste.sql postgres:/tmp/seed.sql
+docker compose exec postgres psql -U mobifix -d mobifix -v ON_ERROR_STOP=1 -f /tmp/seed.sql
+```

@@ -119,7 +119,57 @@ python treinar.py
 cp modelo.txt ../api/src/main/resources/assistente/modelo.txt
 ```
 
+Configuração local: copie `api/.env.example` para `api/.env` e preencha (Firebase, SMTP, segredo de verificação, CORS); o arquivo é lido
+automaticamente ao subir a API pela pasta `api` e está no `.gitignore`.
+
 Guia completo (treino, novas frases e especialidades, curl com token Firebase e testes): [`../ml/README.md`](../ml/README.md).
+
+## Prestadores de teste (script)
+
+Para experimentar o assistente e a busca, o script `scripts/cadastrar-prestadores-teste.mjs` cadastra prestadores de teste
+**no Firebase e no banco ao mesmo tempo**, um de cada vez, com **3 segundos** de intervalo entre eles. Para cada prestador ele:
+
+1. cria a conta no Firebase (`prestador01@teste.mobifix.com`, `prestador02@...`), ou entra nela se já existir;
+2. cadastra o usuário pela API (`POST /api/v1/usuarios`, tipo `PRESTADOR`);
+3. cadastra o perfil profissional (`POST /api/v1/prestadores/me/perfil`): nome fantasia, endereço, especialidades e tipos de veículo.
+
+**Pré-requisitos:** Node 22 ou mais novo; API no ar em `http://localhost:8080` (suba antes, pois ela cria as tabelas e o catálogo);
+e o mesmo projeto Firebase na API e na chave usada pelo script. A `apiKey` pública do Firebase está em
+`mobile/src/config/firebase.ts` (ou no console do Firebase, em Configurações do projeto → Geral → Seus apps).
+
+**PowerShell (Windows):**
+
+```powershell
+cd C:\caminho\para\MobiFix            # raiz do repositório
+$env:FIREBASE_WEB_API_KEY = '<apiKey do Firebase>'
+node scripts/cadastrar-prestadores-teste.mjs 30
+```
+
+**Git Bash / Linux:**
+
+```bash
+cd /caminho/para/MobiFix               # raiz do repositório
+FIREBASE_WEB_API_KEY='<apiKey do Firebase>' node scripts/cadastrar-prestadores-teste.mjs 30
+```
+
+O argumento é a quantidade (padrão 30). 30 prestadores levam cerca de 1 minuto e 30 segundos. Ao final aparece o resumo, por exemplo
+`30 criados, 0 já existiam, 0 falhas`. Variáveis opcionais:
+
+| Variável | Padrão | Para quê |
+| --- | --- | --- |
+| `API_URL` | `http://localhost:8080` | endereço da API |
+| `SENHA_PRESTADORES` | `Teste@12345` | senha das contas criadas |
+| `DOMINIO_EMAIL` | `teste.mobifix.com` | domínio dos e-mails de teste |
+| `INTERVALO_MS` | `3000` | pausa entre um prestador e o próximo |
+
+**Pode rodar de novo:** contas e cadastros que já existem são ignorados, e se um prestador falhar no meio (por exemplo, o Firebase
+criou a conta mas a API não respondeu), a nova execução conclui o que faltou. Se o Firebase pedir para aguardar, o script espera 60 s
+e tenta mais uma vez.
+
+**Observações:** as contas não têm e-mail verificado; elas aparecem na busca do cliente, mas o login delas pelo web pode ser
+bloqueado se ele exigir verificação. O cliente só vê prestadores da própria UF. Para criar prestadores **só no banco** (sem
+Firebase), use `scripts/seed-prestadores-teste.sql` (instruções no início do arquivo). Para apagar os dados de teste, remova as
+contas em Authentication do Firebase e rode o bloco de `DELETE` comentado no final desse SQL.
 
 ## Autenticação Firebase
 
