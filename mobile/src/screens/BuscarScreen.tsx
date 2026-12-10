@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -7,6 +6,7 @@ import SelectCampo from '../components/SelectCampo';
 import { UFS } from '../constants/catalogo';
 import Campo from '../components/Campo';
 import Botao from '../components/Botao';
+import { abrirAssistente } from '../services/assistenteFlutuante';
 import CartaoOficina from '../components/CartaoOficina';
 import EstadoConsulta from '../components/EstadoConsulta';
 import SelecaoCatalogo from '../components/SelecaoCatalogo';
@@ -96,7 +96,7 @@ export default function BuscarScreen() {
                     compacto
                     icone="chatbubbles-outline"
                     variante="contorno"
-                    onPress={() => router.push('/cliente/assistente')}
+                    onPress={() => abrirAssistente()}
                 />
             </View>
 

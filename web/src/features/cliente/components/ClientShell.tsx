@@ -6,8 +6,6 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bell,
-  Bot,
   CalendarDays,
   Car,
   LayoutDashboard,
@@ -15,15 +13,15 @@ import {
   Menu,
   Search,
   Settings,
-  Wrench,
   X,
 } from "lucide-react";
 import { routes } from "@/routes";
+import { LogoMark } from "@/shared/components/LogoMark";
 import { signOutUser } from "@/features/auth/services/authService";
 import { Alert } from "@/shared/components/Alert";
 import { getFriendlyError } from "@/shared/lib/api/http";
 import { useClient } from "../context/ClientContext";
-import { useNotifications } from "../context/NotificationsContext";
+import { FloatingAssistant } from "./assistant/FloatingAssistant";
 
 const NAV_ITEMS = [
   {
@@ -31,12 +29,6 @@ const NAV_ITEMS = [
     label: "Dashboard",
     Icon: LayoutDashboard,
     match: (path: string) => path === routes.clientHome,
-  },
-  {
-    href: routes.clientAssistant,
-    label: "Assistente",
-    Icon: Bot,
-    match: (path: string) => path.startsWith(routes.clientAssistant),
   },
   {
     href: routes.clientSearch,
@@ -57,12 +49,6 @@ const NAV_ITEMS = [
     match: (path: string) => path.startsWith(routes.clientVehicles),
   },
   {
-    href: routes.clientNotifications,
-    label: "Notificações",
-    Icon: Bell,
-    match: (path: string) => path.startsWith(routes.clientNotifications),
-  },
-  {
     href: routes.clientProfile,
     label: "Meu Perfil",
     Icon: Settings,
@@ -78,7 +64,7 @@ function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate: () =>
         onClick={onNavigate}
         className="mb-8 flex items-center gap-2 px-2 text-orange-500"
       >
-        <Wrench aria-hidden className="h-6 w-6" />
+        <LogoMark size={36} />
         <span className="text-xl font-extrabold">MobiFix</span>
       </Link>
       {NAV_ITEMS.map(({ href, label, Icon, match }) => {
@@ -106,7 +92,6 @@ export function ClientShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { firstName } = useClient();
-  const { unreadCount } = useNotifications();
   const [menuOpen, setMenuOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -180,21 +165,6 @@ export function ClientShell({ children }: { children: ReactNode }) {
 
         <div className="ml-auto flex items-center gap-3">
           <Link
-            href={routes.clientNotifications}
-            aria-label={unreadCount > 0 ? `Notificações (${unreadCount} não lidas)` : "Notificações"}
-            className="relative rounded-lg p-2 text-gray-600 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
-          >
-            <Bell aria-hidden className="h-5 w-5" />
-            {unreadCount > 0 && (
-              <span
-                aria-hidden
-                className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white"
-              >
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </Link>
-          <Link
             href={routes.clientProfile}
             aria-label="Configurações da conta"
             className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm font-medium text-gray-700 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
@@ -221,6 +191,8 @@ export function ClientShell({ children }: { children: ReactNode }) {
         )}
         {children}
       </main>
+
+      <FloatingAssistant />
     </div>
   );
 }

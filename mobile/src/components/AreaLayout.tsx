@@ -1,5 +1,5 @@
 import { Tabs, router } from 'expo-router';
-import { Pressable } from 'react-native';
+import { Image, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 
@@ -31,6 +31,13 @@ export default function AreaLayout({ abas }: { abas: Aba[] }) {
                     name={aba.nome}
                     options={{
                         title: aba.titulo,
+                        headerRight: () => (
+                            <Image
+                                source={require('../../assets/logo.png')}
+                                style={{ width: 32, height: 32, marginRight: 16 }}
+                                accessibilityLabel="Logo MobiFix"
+                            />
+                        ),
                         tabBarLabel: aba.rotulo ?? aba.titulo,
                         tabBarButton: aba.oculta ? () => null : undefined,
                         tabBarItemStyle: aba.oculta ? { display: 'none' } : undefined,

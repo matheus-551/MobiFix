@@ -114,8 +114,8 @@ As variáveis valem para esse terminal e seus processos. No IntelliJ, configure-
 
 ```bash
 cd ../ml
-pip install -r requirements.txt
-python treinar.py
+py -m pip install -r requirements.txt
+py treinar.py
 cp modelo.txt ../api/src/main/resources/assistente/modelo.txt
 ```
 

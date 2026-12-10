@@ -30,7 +30,11 @@ class ClassificadorTfIdfTest {
             "meu carro faz um barulho estranho quando passo em buracos|Suspensão",
             "o ar não está gelando|Ar-condicionado",
             "pedal de freio mole|Freios",
-            "quero trocar o oleo|Troca de óleo"
+            "quero trocar o oleo|Troca de óleo",
+            "minha moto furou o pneu|Pneus",
+            "a corrente da moto esta frouxa|Transmissão",
+            "o onibus esta com o ar fraco|Ar-condicionado",
+            "carro nao liga de manha, bateria fraca|Elétrica"
     })
     void classificaFrasesTipicas(String frase, String esperada) {
         List<Previsao> previsoes = classificador.classificar(frase);

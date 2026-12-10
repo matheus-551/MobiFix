@@ -14,10 +14,10 @@ import {
   Menu,
   Star,
   User,
-  Wrench,
   X,
 } from "lucide-react";
 import { routes } from "@/routes";
+import { LogoMark } from "@/shared/components/LogoMark";
 import { signOutUser } from "@/features/auth/services/authService";
 import { Alert } from "@/shared/components/Alert";
 import { getFriendlyError } from "@/shared/lib/api/http";
@@ -40,7 +40,7 @@ function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate: () =>
         onClick={onNavigate}
         className="mb-8 flex items-center gap-2 px-2 text-orange-500"
       >
-        <Wrench aria-hidden className="h-6 w-6" />
+        <LogoMark size={36} />
         <span className="text-xl font-extrabold">
           MobiFix <span className="text-xs font-bold text-gray-300">Pro</span>
         </span>

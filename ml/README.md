@@ -16,11 +16,25 @@ api/src/main/resources/assistente/               modelo.txt (cópia do ml/) e pe
 
 ## Como a triagem decide
 
-| Confiança da 1ª opção | `acao` | O que a API devolve |
+A triagem considera **veículo + problema + especialidade** (`TriarProblema`, `CompreensaoProblema`, `RankingPrestadores`):
+
+1. **Interpretação do texto** (`CompreensaoProblema`): identifica o tipo de veículo (carro, moto, caminhão, van, ônibus; com sinônimos, modelos
+   comuns e erros de digitação), corrige palavras-chave digitadas errado e aplica regras para expressões muito características
+   ("furou o pneu", "não liga", "freio mole"). `NormalizadorTexto.normalizar` não muda: ele precisa casar com `treinar.py`.
+2. **Especialidade**: o classificador TF-IDF continua sendo o modelo. Uma regra só reforça a confiança (mínimo 0,85) quando indica uma única
+   especialidade; "não liga" aceita Elétrica **ou** Motor; dois problemas na mesma frase viram `CONFIRMAR`.
+3. **Filtro**: só entram prestadores que atendem o veículo **e** a especialidade (filtrado no banco e conferido de novo).
+4. **Ordenação**: média bayesiana `(n·média + 5·3,5)/(n + 5)`: uma única nota 5 não passa à frente de muitas notas altas; sem avaliações = neutro (3,5).
+
+| Situação | `acao` | O que a API devolve |
 | --- | --- | --- |
-| `>= 0,60` | `RECOMENDAR` | especialidade + até 5 prestadores reais (filtrados por UF/cidade, se enviadas) |
-| `0,30` a `0,60` | `CONFIRMAR` | até 3 candidatas, cada uma com 1 ou 2 perguntas de `perguntas.txt` |
-| `< 0,30` | `ESCOLHER` | todas as especialidades do banco |
+| Especialidade clara e veículo conhecido, com prestadores | `RECOMENDAR` | até 5 prestadores reais, com nota média, quantidade e comentários reais |
+| Especialidade clara e veículo conhecido, sem prestadores | `SEM_PRESTADORES` | mensagem explicando que não há prestadores compatíveis |
+| Especialidade clara, veículo não informado | `INFORMAR_VEICULO` | tipos de veículo para escolher |
+| Confiança `0,30` a `0,60` ou dois problemas | `CONFIRMAR` | até 3 candidatas com perguntas de `perguntas.txt` |
+| Confiança `< 0,30` | `ESCOLHER` | todas as especialidades do banco |
+
+O pedido aceita `especialidadeId` e `tipoVeiculoId` opcionais (escolhas feitas nos botões do chat).
 
 Situações de risco ("perdi o freio", "cheiro de gasolina", "pegou fogo"...) geram o campo `alerta` por **regra explícita**
 (`RegrasSeguranca`), nunca pelo modelo. Os limiares ficam em `TriarProblema` (`CONFIANCA_ALTA` e `CONFIANCA_MINIMA`) e
@@ -208,3 +222,16 @@ cd api
 docker compose cp ../scripts/seed-prestadores-teste.sql postgres:/tmp/seed.sql
 docker compose exec postgres psql -U mobifix -d mobifix -v ON_ERROR_STOP=1 -f /tmp/seed.sql
 ```
+
+## Retreino
+
+```bash
+cd ml
+pip install -r requirements.txt
+python treinar.py                                  # gera ml/modelo.txt e imprime validação cruzada
+cp modelo.txt ../api/src/main/resources/assistente/modelo.txt
+```
+
+O `dataset.csv` ganhou ~590 frases (moto, caminhão, van, ônibus, linguagem informal e erros de digitação). A validação cruzada de 5 partes passou de
+~85% para ~95%, mas esse segundo número é otimista, pois as frases novas são variações parecidas entre si. Medindo só nas 480 frases originais
+(com as novas apenas no treino), a acurácia foi de **84,8% para 90,6%**.
