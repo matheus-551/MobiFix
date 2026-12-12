@@ -16,6 +16,7 @@ export default function Tela({ children, centralizar = false, edges }: Props) {
                 <ScrollView
                     contentContainerStyle={[styles.content, centralizar && styles.center]}
                     keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator
                 >
                     {children}
                 </ScrollView>
@@ -27,6 +28,6 @@ export default function Tela({ children, centralizar = false, edges }: Props) {
 const styles = StyleSheet.create({
     safe: { flex: 1, backgroundColor: colors.background },
     flex: { flex: 1 },
-    content: { paddingHorizontal: 24, paddingVertical: 24 },
+    content: { flexGrow: 1, paddingHorizontal: 24, paddingVertical: 24 },
     center: { flexGrow: 1, justifyContent: 'center' },
 });
