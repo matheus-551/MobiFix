@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { HorarioApi } from '../../services/contratos';
 import { colors } from '../../theme/colors';
 import { layout } from '../../theme/layout';
-import { futuro, hora } from '../../utils/datas';
+import { dataBr, futuro, hora } from '../../utils/datas';
 import Botao from '../Botao';
 import Card from '../Card';
 
@@ -34,7 +34,7 @@ export default function CartaoHorario({
     return (
         <Card destaque={gerenciando && selecionado}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Text style={layout.subtitulo}>{hora(horario.horaInicio)}</Text>
+                <Text style={layout.subtitulo}>{dataBr(horario.data)} · {hora(horario.horaInicio)}</Text>
 
                 {editavel && gerenciando && (
                     <Pressable
@@ -62,7 +62,7 @@ export default function CartaoHorario({
             <Text style={layout.texto}>
                 {horario.bloqueado
                     ? 'Bloqueado para novos pedidos'
-                    : `${livres} ${livres === 1 ? 'vaga livre' : 'vagas livres'}`}
+                    : `${livres} ${livres === 1 ? 'vaga livre' : 'vagas livres'} de ${horario.capacidadeTotal}`}
             </Text>
 
             <Text style={layout.discreto}>
