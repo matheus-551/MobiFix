@@ -3,6 +3,7 @@ import AreaLayout from '../../components/AreaLayout';
 export default function Layout() {
     return (
         <AreaLayout
+            inicio="/cliente"
             abas={[
                 {
                     nome: 'index',

@@ -1,4 +1,4 @@
-import { Tabs, router } from 'expo-router';
+import { Tabs, useRouter, type Href } from 'expo-router';
 import { Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
@@ -13,7 +13,9 @@ type Aba = {
     oculta?: boolean;
 };
 
-export default function AreaLayout({ abas }: { abas: Aba[] }) {
+export default function AreaLayout({ abas, inicio }: { abas: Aba[]; inicio: Href }) {
+    const router = useRouter();
+
     return (
         <Tabs
             backBehavior="history"
@@ -34,23 +36,27 @@ export default function AreaLayout({ abas }: { abas: Aba[] }) {
                         tabBarLabel: aba.rotulo ?? aba.titulo,
                         tabBarButton: aba.oculta ? () => null : undefined,
                         tabBarItemStyle: aba.oculta ? { display: 'none' } : undefined,
-                        headerLeft: aba.oculta
-                            ? () => (
-                                  <Pressable
-                                      accessibilityRole="button"
-                                      accessibilityLabel="Voltar"
-                                      onPress={() => router.back()}
-                                      style={{
-                                          minWidth: 48,
-                                          minHeight: 44,
-                                          alignItems: 'center',
-                                          justifyContent: 'center',
-                                      }}
-                                  >
-                                      <Ionicons name="arrow-back" size={24} color={colors.primary} />
-                                  </Pressable>
-                              )
-                            : undefined,
+                        headerLeft: () => (
+                            <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Voltar à tela anterior"
+                                onPress={() => {
+                                    if (router.canGoBack()) {
+                                        router.back();
+                                    } else {
+                                        router.replace(inicio);
+                                    }
+                                }}
+                                style={{
+                                    minWidth: 48,
+                                    minHeight: 44,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}
+                            >
+                                <Ionicons name="arrow-back" size={24} color={colors.primary} />
+                            </Pressable>
+                        ),
                         tabBarIcon: ({ color, size }) => (
                             <Ionicons
                                 name={aba.icone}
