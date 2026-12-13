@@ -51,12 +51,8 @@ public class FirebaseAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.setContext(context);
         } catch (AuthenticationException ex) {
             SecurityContextHolder.clearContext();
-            if (ex instanceof SessaoExpiradaException) {
-                RespostaSeguranca.sessaoExpirada(response);
-            } else {
-                RespostaSeguranca.escrever(
-                        response, ex instanceof AuthenticationServiceException ? 503 : 401);
-            }
+            RespostaSeguranca.escrever(
+                    response, ex instanceof AuthenticationServiceException ? 503 : 401);
             return;
         }
         chain.doFilter(request, response);

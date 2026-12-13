@@ -90,7 +90,7 @@ class FirebaseAdminTokenVerifierTest {
     }
 
     @Test
-    void renovacaoDoTokenNaoEstendeAsCincoHorasDoLogin() throws Exception {
+    void tokenRenovadoDeLoginAntigoContinuaValido() throws Exception {
         var token = mock(FirebaseToken.class);
         when(provider.getObject()).thenReturn(auth);
         when(auth.verifyIdToken("renovado", true)).thenReturn(token);
@@ -98,8 +98,9 @@ class FirebaseAdminTokenVerifierTest {
                 .thenReturn(
                         Map.of(
                                 "auth_time",
-                                Instant.parse("2030-01-01T10:00:00Z").getEpochSecond()));
-        assertThrows(SessaoExpiradaException.class, () -> verifier.verificar("renovado"));
+                                Instant.parse("2029-12-01T10:00:00Z").getEpochSecond()));
+        when(token.getUid()).thenReturn("uid");
+        assertEquals("uid", verifier.verificar("renovado"));
         when(token.getClaims())
                 .thenReturn(
                         Map.of(

@@ -1,11 +1,7 @@
-import {
-    createUserWithEmailAndPassword,
-    sendPasswordResetEmail,
-    signInWithEmailAndPassword,
-    signOut,
-} from 'firebase/auth';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 
 import { auth } from '../config/firebase';
+import { prepararSaida } from './encerramentoSessao';
 import { api, ErroApi, Opcoes } from './api';
 import { CriarPerfilProfissional, PerfilProfissionalApi, UsuarioApi, Endereco } from './contratos';
 import { Papel } from '../types';
@@ -165,9 +161,17 @@ export async function atualizarVerificacao(): Promise<boolean> {
 export const entrar = (email: string, senha: string) =>
     signInWithEmailAndPassword(auth, email.trim().toLowerCase(), senha);
 
-export const recuperarSenha = (email: string) => sendPasswordResetEmail(auth, email.trim().toLowerCase());
+export const recuperarSenha = (email: string) =>
+    api<void>('/autenticacao/senha/recuperar', {
+        method: 'POST',
+        publica: true,
+        body: { email: email.trim().toLowerCase() },
+    });
 
-export const sair = () => signOut(auth);
+export const sair = async () => {
+    await prepararSaida();
+    await signOut(auth);
+};
 
 const MENSAGENS: Record<string, string> = {
     'auth/invalid-credential': 'E-mail ou senha incorretos.',

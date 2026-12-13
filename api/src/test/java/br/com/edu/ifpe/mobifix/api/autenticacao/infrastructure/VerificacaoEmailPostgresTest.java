@@ -27,6 +27,11 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseAuthException;
 import com.google.firebase.auth.UserRecord;
 
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +41,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.MailSendException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,6 +49,7 @@ import org.springframework.web.context.WebApplicationContext;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -62,23 +67,17 @@ import java.util.regex.Pattern;
         })
 class VerificacaoEmailPostgresTest {
 
-    @Autowired
-    private WebApplicationContext context;
+    @Autowired private WebApplicationContext context;
 
-    @Autowired
-    private JdbcTemplate jdbc;
+    @Autowired private JdbcTemplate jdbc;
 
-    @Autowired
-    private VerificacaoEmailTransacional verificacao;
+    @Autowired private VerificacaoEmailTransacional verificacao;
 
-    @MockitoBean
-    private FirebaseAuth firebase;
+    @MockitoBean private FirebaseAuth firebase;
 
-    @MockitoBean
-    private JavaMailSender mail;
+    @MockitoBean private JavaMailSender mail;
 
-    @MockitoBean
-    private VerificadorTokenFirebase verificador;
+    @MockitoBean private VerificadorTokenFirebase verificador;
 
     private final String uid = "codigo-teste-" + UUID.randomUUID();
 
@@ -90,6 +89,8 @@ class VerificacaoEmailPostgresTest {
 
     @BeforeEach
     void preparar() throws Exception {
+        when(mail.createMimeMessage())
+                .thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
         conta = mock(UserRecord.class);
         when(conta.getEmail()).thenReturn("cliente@example.com");
         when(conta.isEmailVerified()).thenAnswer(invocation -> verificado.get());
@@ -119,14 +120,33 @@ class VerificacaoEmailPostgresTest {
                 .andExpect(jsonPath("$.expiraEm").isNotEmpty());
     }
 
-    private String ultimoCodigo() {
-        var captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+    private String ultimoCodigo() throws Exception {
+        var captor = ArgumentCaptor.forClass(MimeMessage.class);
         verify(mail, org.mockito.Mockito.atLeastOnce()).send(captor.capture());
         var mensagem = captor.getAllValues().getLast();
-        assertEquals("cliente@example.com", mensagem.getTo()[0]);
-        var matcher = Pattern.compile("\\b[0-9]{6}\\b").matcher(mensagem.getText());
+        assertEquals(
+                "cliente@example.com",
+                ((jakarta.mail.internet.InternetAddress) mensagem.getAllRecipients()[0])
+                        .getAddress());
+        var matcher = Pattern.compile("\\b[0-9]{6}\\b").matcher(texto(mensagem));
         assertTrue(matcher.find());
         return matcher.group();
+    }
+
+    private String texto(Part parte) throws Exception {
+        if (parte.isMimeType("text/plain")) {
+            return (String) parte.getContent();
+        }
+
+        if (parte.getContent() instanceof Multipart multipart) {
+            for (int indice = 0; indice < multipart.getCount(); indice++) {
+                String resultado = texto(multipart.getBodyPart(indice));
+
+                if (!resultado.isBlank()) return resultado;
+            }
+        }
+
+        return "";
     }
 
     private org.springframework.test.web.servlet.ResultActions confirmar(String codigo)
@@ -261,7 +281,7 @@ class VerificacaoEmailPostgresTest {
                         post("/api/v1/autenticacao/email/codigo")
                                 .header("Authorization", "Bearer token-teste"))
                 .andExpect(status().isTooManyRequests());
-        verify(mail, times(5)).send(any(SimpleMailMessage.class));
+        verify(mail, times(5)).send(any(MimeMessage.class));
     }
 
     @Test
@@ -290,14 +310,14 @@ class VerificacaoEmailPostgresTest {
             assertEquals(1, Collections.frequency(resultados, "enviado"));
             assertEquals(1, Collections.frequency(resultados, "limitado"));
         }
-        verify(mail, times(1)).send(any(SimpleMailMessage.class));
+        verify(mail, times(1)).send(any(MimeMessage.class));
     }
 
     @Test
     void falhasSmtpEFirebaseNaoProduzemSucessoNemConsomemCodigoValido() throws Exception {
         doThrow(new MailSendException("Falha simulada de SMTP"))
                 .when(mail)
-                .send(any(SimpleMailMessage.class));
+                .send(any(MimeMessage.class));
         mvc.perform(
                         post("/api/v1/autenticacao/email/codigo")
                                 .header("Authorization", "Bearer token-teste"))
@@ -308,7 +328,7 @@ class VerificacaoEmailPostgresTest {
                         "select count(*) from codigo_verificacao_email where firebase_id = ?",
                         Integer.class,
                         uid));
-        doNothing().when(mail).send(any(SimpleMailMessage.class));
+        doNothing().when(mail).send(any(MimeMessage.class));
         enviar();
         var codigo = ultimoCodigo();
         when(firebase.updateUser(any(UserRecord.UpdateRequest.class)))

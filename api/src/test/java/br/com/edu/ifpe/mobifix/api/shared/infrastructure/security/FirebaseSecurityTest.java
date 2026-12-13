@@ -90,10 +90,8 @@ class FirebaseSecurityTest {
         void apagar() {}
     }
 
-    @Autowired
-    WebApplicationContext context;
-    @Autowired
-    VerificadorTokenFirebase verificador;
+    @Autowired WebApplicationContext context;
+    @Autowired VerificadorTokenFirebase verificador;
     MockMvc mvc;
 
     @BeforeEach
@@ -245,11 +243,14 @@ class FirebaseSecurityTest {
     }
 
     @Test
-    void sessaoForaDasCincoHorasRetorna401ComCodigoEspecifico() throws Exception {
-        when(verificador.verificar("sessao-antiga")).thenThrow(new SessaoExpiradaException());
+    void credencialRevogadaContinuaRetornando401() throws Exception {
+        when(verificador.verificar("sessao-antiga"))
+                .thenThrow(
+                        new org.springframework.security.authentication.BadCredentialsException(
+                                "Credencial revogada"));
         mvc.perform(get("/api/v1/usuarios/me").header("Authorization", "Bearer sessao-antiga"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", "Bearer"))
-                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
+                .andExpect(jsonPath("$.status").value(401));
     }
 }

@@ -8,18 +8,6 @@ final class RespostaSeguranca {
 
     private RespostaSeguranca() {}
 
-    static void sessaoExpirada(HttpServletResponse response) throws IOException {
-        response.setStatus(401);
-        response.setContentType("application/problem+json");
-        response.setCharacterEncoding("UTF-8");
-        response.setHeader("WWW-Authenticate", "Bearer");
-        response.getWriter()
-                .write(
-                        "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,\"code\":\"SESSION_EXPIRED\",\"detail\":\"Sua"
-                            + " sessão expirou após cinco horas. Entre novamente para"
-                            + " continuar.\"}");
-    }
-
     static void escrever(HttpServletResponse response, int status) throws IOException {
         response.setStatus(status);
         response.setContentType("application/problem+json");

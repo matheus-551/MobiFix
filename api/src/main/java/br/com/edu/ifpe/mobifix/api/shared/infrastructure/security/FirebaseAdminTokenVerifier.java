@@ -10,7 +10,6 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Set;
 
@@ -45,9 +44,6 @@ public class FirebaseAdminTokenVerifier implements VerificadorTokenFirebase {
             var loginEm = Instant.ofEpochSecond(instante.longValue());
             if (loginEm.isAfter(clock.instant().plusSeconds(60))) {
                 throw new BadCredentialsException("Instante de autenticação inválido.");
-            }
-            if (!clock.instant().isBefore(loginEm.plus(Duration.ofHours(5)))) {
-                throw new SessaoExpiradaException();
             }
             return validado.getUid();
         } catch (FirebaseAuthException ex) {

@@ -72,7 +72,7 @@ export default function AcoesAgendamento({
     return (
         <>
             <View style={layout.acoes}>
-                {prestador && item.status === 'PENDENTE' && podeAlterar && (
+                {prestador && item.status === 'PENDENTE' && (
                     <Botao
                         compacto
                         titulo="Aprovar"
@@ -82,7 +82,7 @@ export default function AcoesAgendamento({
                     />
                 )}
 
-                {ativo && podeAlterar && (
+                {ativo && (prestador || item.status === 'PENDENTE' || podeAlterar) && (
                     <Botao
                         compacto
                         titulo={prestador && item.status === 'PENDENTE' ? 'Recusar' : 'Cancelar'}
@@ -92,7 +92,7 @@ export default function AcoesAgendamento({
                     />
                 )}
 
-                {!prestador && item.status === 'PENDENTE' && podeAlterar && (
+                {!prestador && item.status === 'PENDENTE' && (
                     <Botao
                         compacto
                         titulo="Reagendar"

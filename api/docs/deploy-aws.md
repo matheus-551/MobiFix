@@ -211,4 +211,11 @@ sudo systemctl status mobifix-api --no-pager
 
 Configure as variáveis antes de reiniciar, pois o novo script exige SMTP e segredo válidos. Não substitua o arquivo privado inteiro pelo modelo: preserve banco, Firebase e CORS existentes. Não há credenciais de SMTP na Vercel nem no workflow. O JSON Firebase continua no local atual. O SMTP é uma conexão de saída; não abra portas públicas adicionais.
 
-Publique a API antes do web. Após a publicação, cadastre uma conta de teste e confirme o código recebido. Sessões de login já mais antigas que cinco horas serão encerradas e precisarão de novo login. A estrutura da nova tabela é criada pelo Hibernate; não são inseridos códigos fictícios ou enviados e-mails durante a inicialização.
+Publique a API antes do web. Após a publicação, cadastre uma conta de teste e confirme o código recebido. Sessões válidas permanecem ativas, sem limite absoluto de cinco horas. A estrutura da nova tabela é criada pelo Hibernate; não são inseridos códigos fictícios ou enviados e-mails durante a inicialização.
+
+
+### Recuperação de senha com identidade MobiFix
+
+Na atualização desta etapa, adicione `WEB_APP_URL=https://mobi-fix.vercel.app` em `/etc/mobifix/api.env`. Use somente a origem do web. Reinicie a API após instalar a versão aprovada; depois publique o web/mobile. O PostgreSQL recebe automaticamente a tabela de limites de recuperação pelo `ddl-auto=update` já adotado. As demais variáveis SMTP e o JSON Firebase continuam no servidor.
+
+Solicite recuperação para uma conta de teste, confira caixa de entrada/spam, logo e botão e conclua a troca de senha. O link abre `/auth/acao` no web. Confirme que a senha nova funciona e que reutilizar o link é recusado. Os testes automatizados utilizam substitutos de Firebase/SMTP e não comprovam entrega real.
