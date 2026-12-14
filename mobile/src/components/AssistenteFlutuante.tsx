@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useContext, useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import {
     ActivityIndicator,
     Image,
@@ -40,7 +41,8 @@ type Item =
     | { id: number; tipo: 'assistente'; resultado: ResultadoTriagem }
     | { id: number; tipo: 'erro'; texto: string };
 
-type NovoItem = Item extends unknown ? Omit<Item, 'id'> : never;
+type SemId<T> = T extends { id: number } ? Omit<T, 'id'> : never;
+type NovoItem = SemId<Item>;
 
 /** O que a API precisa lembrar entre as mensagens (ela não guarda o estado da conversa). */
 type Contexto = {
@@ -184,16 +186,24 @@ export default function AssistenteFlutuante() {
     const insets = useContext(SafeAreaInsetsContext);
 
     const [janela, setJanela] = useState<Janela>('fechada');
+
     const [itens, setItens] = useState<Item[]>([]);
+
     const [texto, setTexto] = useState('');
+
     const [enviando, setEnviando] = useState(false);
+
     const [local, setLocal] = useState({ cidade: '', uf: '' });
+
     const [localizando, setLocalizando] = useState(false);
+
     const [erroLocal, setErroLocal] = useState('');
 
     const proximoId = useRef(1);
+
     const contexto = useRef<Contexto | null>(null);
-    const lista = useRef<ScrollView | null>(null);
+
+    const lista = useRef<ComponentRef<typeof ScrollView>>(null);
 
     useEffect(() => aoPedirAbertura(() => setJanela('aberta')), []);
 
@@ -455,6 +465,7 @@ export default function AssistenteFlutuante() {
                                     }
 
                                     const { resultado } = item;
+
                                     const ativo = item.id === ultimoId;
 
                                     return (

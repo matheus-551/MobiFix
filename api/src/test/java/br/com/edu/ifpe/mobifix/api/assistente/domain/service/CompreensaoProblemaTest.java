@@ -87,7 +87,7 @@ class CompreensaoProblemaTest {
     @CsvSource(delimiter = '|', value = {
             "carro faz barulho estranho",
             "xyz abc",
-            "   "
+            "'   '"
     })
     void fraseVagaNaoGeraEspecialidade(String frase) {
         assertTrue(CompreensaoProblema.interpretar(frase).especialidades().isEmpty());

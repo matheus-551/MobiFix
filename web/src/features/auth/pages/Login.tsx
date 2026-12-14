@@ -24,6 +24,10 @@ import { signIn, signOutUser } from "../services/authService";
 
 type Errors = Partial<Record<"email" | "password", string>>;
 
+const MISSING_PROFILE_MESSAGE =
+    "Sua senha está correta, mas não encontramos o perfil desta conta no MobiFix. " +
+    "O cadastro na API pode não ter sido concluído. Retome o cadastro com o mesmo e-mail ou fale com o suporte.";
+
 function LoginForm() {
     const router = useRouter();
     const {
@@ -68,22 +72,20 @@ function LoginForm() {
         user &&
         status === "ready" &&
         isEmailAccessGranted(emailVerified);
-    // Senha correta, mas sem perfil no MobiFix (cadastro interrompido): vai para o cadastro com o mesmo e-mail.
     const needsSignup = Boolean(accessGranted && !authError && !account);
-    const profileProblem = accessGranted && authError ? authError : null;
-
-    useEffect(() => {
-        if (needsSignup)
-            router.replace(
-                `${routes.signup}?retomar=1&email=${encodeURIComponent(user?.email ?? email)}`,
-            );
-    }, [needsSignup, router, user, email]);
+    const profileProblem =
+        accessGranted && (authError || !account)
+            ? (authError ?? MISSING_PROFILE_MESSAGE)
+            : null;
 
     // O carregamento só dura enquanto há algo em andamento: validando credenciais ou aguardando o redirecionamento.
-    const loading =
-        submitting ||
-        needsSignup ||
-        (submitted && profileProblem === null);
+    const loading = submitting || (submitted && profileProblem === null);
+
+    function handleResumeSignup() {
+        router.replace(
+            `${routes.signup}?retomar=1&email=${encodeURIComponent(user?.email ?? email)}`,
+        );
+    }
 
     async function handleLeaveAccount() {
         await signOutUser().catch(() => undefined);
@@ -132,6 +134,11 @@ function LoginForm() {
                 {profileProblem && (
                     <>
                         <Alert tone="error">{profileProblem}</Alert>
+                        {needsSignup && (
+                            <Button onClick={handleResumeSignup}>
+                                Retomar cadastro
+                            </Button>
+                        )}
                         <Button
                             variant="secondary"
                             onClick={handleLeaveAccount}

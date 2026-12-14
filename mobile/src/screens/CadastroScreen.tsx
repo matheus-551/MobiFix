@@ -7,7 +7,6 @@ import { ENDERECO_VAZIO, temEndereco, validarEndereco } from '../services/endere
 import EnderecoFields from '../components/EnderecoFields';
 import Botao from '../components/Botao';
 import Campo from '../components/Campo';
-import Logo from '../components/Logo';
 import ChipSelect from '../components/ChipSelect';
 import SelectCampo from '../components/SelectCampo';
 import Tela from '../components/Tela';
@@ -200,7 +199,6 @@ export default function CadastroScreen({ onVoltar, usuario, conta, onConcluido }
 
     return (
         <Tela>
-            <Logo tamanho={72} />
             <View style={styles.topo}>
                 <Pressable
                     onPress={onVoltar}
