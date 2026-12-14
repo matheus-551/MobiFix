@@ -14,6 +14,31 @@ test('calendário mantém datas corretas entre meses e anos, incluindo fevereiro
     assert.equal(celulasMes('2026-12-01')[2], '2026-12-01');
 });
 
+test('agendamentos são agrupados por status antes da ordenação por data', () => {
+    const { compararAgendamentos } = carregar('src/utils/ordenacaoAgendamentos.ts');
+
+    const itens = [
+        { status: 'CANCELADO', data: '2099-01-01', horaInicio: '08:00:00' },
+        { status: 'CONCLUIDO', data: '2099-01-01', horaInicio: '08:00:00' },
+        { status: 'CONFIRMADO', data: '2099-01-01', horaInicio: '08:00:00' },
+        { status: 'PENDENTE', data: '2099-01-02', horaInicio: '08:00:00' },
+        { status: 'PENDENTE', data: '2099-01-01', horaInicio: '08:00:00' },
+    ];
+
+    const ordenados = [...itens].sort(compararAgendamentos);
+
+    assert.deepEqual(
+        ordenados.map((item) => `${item.status}:${item.data}`),
+        [
+            'PENDENTE:2099-01-01',
+            'PENDENTE:2099-01-02',
+            'CONFIRMADO:2099-01-01',
+            'CONCLUIDO:2099-01-01',
+            'CANCELADO:2099-01-01',
+        ],
+    );
+});
+
 test('remover vagas preserva reservas e informa falhas parciais sem alterar outros horários', async () => {
     const agora = new Date();
 

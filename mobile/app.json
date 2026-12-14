@@ -14,7 +14,8 @@
                 "foregroundImage": "./assets/logo.png",
                 "backgroundColor": "#1C2430"
             },
-            "predictiveBackGestureEnabled": false
+            "predictiveBackGestureEnabled": false,
+            "softwareKeyboardLayoutMode": "resize"
         },
         "web": {
             "favicon": "./assets/images/favicon.png"
@@ -50,8 +51,20 @@
                     "defaultChannel": "mobifix",
                     "enableBackgroundRemoteNotifications": false
                 }
-            ]
+            ],
+            "@react-native-community/datetimepicker"
         ],
-        "scheme": "mobifix"
+        "scheme": "mobifix",
+        "extra": {
+            "router": {
+                "asyncRoutes": {
+                    "web": true
+                }
+            },
+            "eas": {
+                "projectId": "85fc102e-29ed-48f6-bb95-96ea6da4ed90"
+            }
+        },
+        "owner": "matheusfalcaos-team"
     }
 }

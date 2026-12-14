@@ -11,7 +11,7 @@ export default function Tela({ children, centralizar = false, edges }: Props) {
         <SafeAreaView style={styles.safe} edges={edges}>
             <KeyboardAvoidingView
                 style={styles.flex}
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             >
                 <ScrollView
                     contentContainerStyle={[styles.content, centralizar && styles.center]}
