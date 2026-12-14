@@ -11,6 +11,7 @@ import { BRAZILIAN_STATES } from "@/shared/constants/catalog";
 import { EMAIL_VERIFICATION_ENABLED } from "@/shared/config/features";
 import { Alert } from "@/shared/components/Alert";
 import { AuthPage } from "@/shared/components/AuthCard";
+import { BrandLogo } from "@/shared/components/BrandLogo";
 import { Button } from "@/shared/components/Button";
 import { PasswordField, SelectField, TextField } from "@/shared/components/FormControls";
 import { formatPhone } from "@/shared/utils/format";
@@ -30,6 +31,7 @@ import { RegistrationSuccess } from "../components/RegistrationSuccess";
 import { RoleTabs } from "../components/RoleTabs";
 import { TermsCheckbox } from "../components/TermsCheckbox";
 import { VerifyEmailPanel } from "../components/VerifyEmailPanel";
+import { useResumeSignup } from "../hooks/useResumeSignup";
 import { registerClient } from "../services/authService";
 
 interface Values {
@@ -79,6 +81,7 @@ type Stage = "form" | "verify" | "done";
 function ClientSignupForm({ onHold }: { onHold: (hold: boolean) => void }) {
   const router = useRouter();
   const [values, setValues] = useState<Values>(INITIAL);
+  const resume = useResumeSignup((email) => setValues((current) => ({ ...current, email })));
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -158,11 +161,17 @@ function ClientSignupForm({ onHold }: { onHold: (hold: boolean) => void }) {
 
   return (
     <AuthPage width="max-w-lg">
+      <div className="mb-4 text-center">
+        <BrandLogo />
+      </div>
       <RoleTabs active="client" />
       <h1 className="text-xl font-bold text-gray-900">Crie sua conta de Cliente</h1>
       <p className="mb-6 mt-1 text-xs text-gray-500">Encontre mecânicos qualificados rapidamente.</p>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {resume.resuming && (
+          <Alert tone="info">Vamos concluir o seu cadastro. Preencha os dados abaixo e use a mesma senha da sua conta.</Alert>
+        )}
         {formError && <Alert tone="error">{formError}</Alert>}
 
         <TextField

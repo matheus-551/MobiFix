@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogoMark } from "@/shared/components/LogoMark";
 import { FeaturedProviders } from "../components/FeaturedProviders";
 import { routes } from "../../../routes";
 
@@ -36,9 +37,7 @@ export default function Home() {
       <header className="sticky top-0 z-50 border-b border-gray-100 bg-white">
         <div className="mx-auto flex min-h-[68px] max-w-7xl items-center justify-between gap-5 px-5 lg:px-10">
           <a href="#inicio" className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500 text-lg text-white">
-              🔧
-            </span>
+            <LogoMark size={36} />
             <span className="text-xl font-extrabold text-orange-500">
               MobiFix
             </span>
@@ -256,9 +255,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-7xl gap-10 pb-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <a href="#inicio" className="flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500 text-white">
-                🔧
-              </span>
+              <LogoMark size={32} />
               <span className="text-xl font-extrabold text-orange-500">
                 MobiFix
               </span>

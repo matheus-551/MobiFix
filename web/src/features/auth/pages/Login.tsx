@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { SESSION_EXPIRED_FLAG } from "@/shared/lib/firebase/session";
 import { SESSION_EXPIRED_MESSAGE } from "@/shared/lib/firebase/session";
 import { routes } from "@/routes";
@@ -28,6 +29,7 @@ const MISSING_PROFILE_MESSAGE =
     "O cadastro na API pode não ter sido concluído. Retome o cadastro com o mesmo e-mail ou fale com o suporte.";
 
 function LoginForm() {
+    const router = useRouter();
     const {
         status,
         user,
@@ -65,17 +67,25 @@ function LoginForm() {
         if (!user) setSubmitted(false);
     }
 
-    const profileProblem =
+    const accessGranted =
         submitted &&
         user &&
         status === "ready" &&
-        isEmailAccessGranted(emailVerified) &&
-        (authError || !account)
+        isEmailAccessGranted(emailVerified);
+    const needsSignup = Boolean(accessGranted && !authError && !account);
+    const profileProblem =
+        accessGranted && (authError || !account)
             ? (authError ?? MISSING_PROFILE_MESSAGE)
             : null;
 
     // O carregamento só dura enquanto há algo em andamento: validando credenciais ou aguardando o redirecionamento.
     const loading = submitting || (submitted && profileProblem === null);
+
+    function handleResumeSignup() {
+        router.replace(
+            `${routes.signup}?retomar=1&email=${encodeURIComponent(user?.email ?? email)}`,
+        );
+    }
 
     async function handleLeaveAccount() {
         await signOutUser().catch(() => undefined);
@@ -124,6 +134,11 @@ function LoginForm() {
                 {profileProblem && (
                     <>
                         <Alert tone="error">{profileProblem}</Alert>
+                        {needsSignup && (
+                            <Button onClick={handleResumeSignup}>
+                                Retomar cadastro
+                            </Button>
+                        )}
                         <Button
                             variant="secondary"
                             onClick={handleLeaveAccount}

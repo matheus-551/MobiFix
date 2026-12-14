@@ -28,6 +28,9 @@ function ProtectedRoute({ role, children }: { role: UserRole; children: ReactNod
     else if (!isEmailAccessGranted(emailVerified)) redirectTo = routes.verifyEmail;
     else if (account && account.role !== role && account.role !== "admin")
       redirectTo = homeForRole(account.role);
+    // Autenticado, mas sem perfil no MobiFix: retoma o cadastro em vez de mostrar um erro.
+    else if (!account)
+      redirectTo = `${role === "provider" ? routes.providerSignup : routes.signup}?retomar=1&email=${encodeURIComponent(user.email ?? "")}`;
   }
 
   useEffect(() => {

@@ -6,6 +6,7 @@ import SelectCampo from '../components/SelectCampo';
 import { UFS } from '../constants/catalogo';
 import Campo from '../components/Campo';
 import Botao from '../components/Botao';
+import { abrirAssistente } from '../services/assistenteFlutuante';
 import CartaoOficina from '../components/CartaoOficina';
 import EstadoConsulta from '../components/EstadoConsulta';
 import SelecaoCatalogo from '../components/SelecaoCatalogo';
@@ -88,6 +89,16 @@ export default function BuscarScreen() {
     return (
         <Tela edges={[]}>
             <Text style={layout.titulo}>Encontre uma oficina</Text>
+
+            <View style={layout.acoes}>
+                <Botao
+                    titulo="Não sabe o problema? Fale com o assistente"
+                    compacto
+                    icone="chatbubbles-outline"
+                    variante="contorno"
+                    onPress={() => abrirAssistente()}
+                />
+            </View>
 
             <Campo placeholder="Filtrar os resultados desta página" value={busca} onChangeText={setBusca} />
 

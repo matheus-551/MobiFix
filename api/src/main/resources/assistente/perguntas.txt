@@ -1,0 +1,10 @@
+# Perguntas de confirmação por especialidade (máximo de 2 por linha, separadas por |).
+# O nome antes do = deve ser idêntico ao da especialidade cadastrada no banco.
+Freios=O pedal do freio está mole ou afundando?|Há barulho de chiado ou vibração ao frear?
+Suspensão=O barulho acontece ao passar em buracos ou lombadas?|O carro puxa para um lado ou balança muito nas curvas?
+Elétrica=O veículo falha ao dar partida ou a bateria descarrega?|Alguma luz do painel, farol ou vidro elétrico parou de funcionar?
+Troca de óleo=Você quer fazer a revisão ou a troca de óleo e filtros?|A luz do óleo acendeu no painel?
+Motor=O motor está esquentando, falhando ou perdendo força?|Há fumaça, vazamento ou barulho estranho vindo do motor?
+Transmissão=A marcha está escapando, dura ou com solavancos?|A embreagem patina ou o pedal está estranho?
+Pneus=Algum pneu está furado, careca ou murchando?|Você precisa de alinhamento ou balanceamento?
+Ar-condicionado=O ar não está gelando ou está com mau cheiro?|O ar-condicionado faz barulho ou pinga água dentro do carro?

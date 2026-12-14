@@ -27,6 +27,7 @@ import {
 import { useAsync } from "@/shared/hooks/useAsync";
 import { getFriendlyError } from "@/shared/lib/api/http";
 import { listVehicleTypes, listSpecialties } from "@/features/cliente/services/catalogService";
+import { useResumeSignup } from "@/features/auth/hooks/useResumeSignup";
 import { registerProvider } from "../services/providerRegistration";
 
 const STEP_TITLES: Record<(typeof PROVIDER_STEPS)[number]["id"], string> = {
@@ -40,6 +41,7 @@ const STEP_TITLES: Record<(typeof PROVIDER_STEPS)[number]["id"], string> = {
 function ProviderSignupForm({ onHold }: { onHold: (hold: boolean) => void }) {
   const router = useRouter();
   const [values, setValues] = useState<ProviderFormValues>(INITIAL_PROVIDER_VALUES);
+  const resume = useResumeSignup((email) => setValues((current) => ({ ...current, email })));
   const [errors, setErrors] = useState<ProviderErrors>({});
   const [stepIndex, setStepIndex] = useState(0);
   const [formError, setFormError] = useState<string | null>(null);
@@ -190,6 +192,11 @@ function ProviderSignupForm({ onHold }: { onHold: (hold: boolean) => void }) {
           {stepTitle}
         </h2>
 
+        {resume.resuming && (
+          <div className="mb-4">
+            <Alert tone="info">Vamos concluir o seu cadastro. Preencha os dados e use a mesma senha da sua conta.</Alert>
+          </div>
+        )}
         {formError && (
           <div className="mb-4">
             <Alert tone="error">{formError}</Alert>

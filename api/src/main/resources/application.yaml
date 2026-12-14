@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   mail:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:587}
@@ -41,10 +43,13 @@ app:
     access-token: ${EXPO_PUSH_ACCESS_TOKEN:}
     interval-ms: ${PUSH_INTERVAL_MS:30000}
   web-url: ${WEB_APP_URL:}
+  assistente:
+    limite-por-minuto: ${ASSISTENTE_LIMITE_POR_MINUTO:10}
   email-verification:
     secret: ${VERIFICATION_CODE_SECRET:}
     from: ${SMTP_FROM:${SMTP_USERNAME:}}
   firebase:
     project-id: ${FIREBASE_PROJECT_ID:}
+    credentials-path: ${GOOGLE_APPLICATION_CREDENTIALS:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,http://localhost:8081}
