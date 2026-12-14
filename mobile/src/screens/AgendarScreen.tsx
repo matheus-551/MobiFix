@@ -137,6 +137,7 @@ export default function AgendarScreen({ id }: { id: string }) {
 
                             <SelecaoCatalogo
                                 titulo="Serviços desejados (selecione um ou mais)"
+                                textoSelecionadoBranco
                                 itens={consulta.dados.prestador.especialidades}
                                 valores={servicos}
                                 alterar={setServicos}
@@ -215,6 +216,7 @@ export default function AgendarScreen({ id }: { id: string }) {
                         {etapa > 1 && (
                             <Botao
                                 compacto
+                                expandir
                                 titulo="Etapa anterior"
                                 variante="contorno"
                                 desabilitado={ocupado}
@@ -224,6 +226,7 @@ export default function AgendarScreen({ id }: { id: string }) {
 
                         <Botao
                             compacto
+                            expandir
                             titulo="Cancelar"
                             variante="perigo"
                             desabilitado={ocupado}

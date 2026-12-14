@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useMemo } from 'react';
 
 import { colors } from '../theme/colors';
 import { celulasMes, mudarMes, nomeMes } from '../utils/calendario';
 import { dataBr } from '../utils/datas';
+import { feriadoNacional } from '../utils/feriados';
 
 type Props = {
     mes: string;
@@ -12,6 +14,11 @@ type Props = {
     mudar: (mes: string) => void;
     selecionar: (data: string) => void;
     desabilitado?: boolean;
+    mesMinimo?: string;
+    mesMaximo?: string;
+    vagasPorDia?: Record<string, number>;
+    somenteDisponiveis?: boolean;
+    permitirDeslizar?: boolean;
 };
 
 const SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -23,18 +30,43 @@ export default function CalendarioMensal({
     mudar,
     selecionar,
     desabilitado,
+    mesMinimo,
+    mesMaximo,
+    vagasPorDia,
+    somenteDisponiveis = false,
+    permitirDeslizar = false,
 }: Props) {
+    const anteriorBloqueado = Boolean(desabilitado || (mesMinimo && mes <= mesMinimo));
+
+    const proximoBloqueado = Boolean(desabilitado || (mesMaximo && mes >= mesMaximo));
+
+    const panResponder = useMemo(
+        () =>
+            PanResponder.create({
+                onMoveShouldSetPanResponder: (_, gesto) =>
+                    permitirDeslizar && Math.abs(gesto.dx) > 12 && Math.abs(gesto.dx) > Math.abs(gesto.dy),
+                onPanResponderRelease: (_, gesto) => {
+                    if (Math.abs(gesto.dx) < 45) return;
+
+                    if (gesto.dx > 0 && !anteriorBloqueado) mudar(mudarMes(mes, -1));
+
+                    if (gesto.dx < 0 && !proximoBloqueado) mudar(mudarMes(mes, 1));
+                },
+            }),
+        [anteriorBloqueado, mes, mudar, permitirDeslizar, proximoBloqueado],
+    );
+
     return (
-        <View style={styles.calendario}>
+        <View style={styles.calendario} {...panResponder.panHandlers}>
             <View style={styles.cabecalho}>
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Mês anterior"
-                    disabled={desabilitado}
+                    disabled={anteriorBloqueado}
                     onPress={() => mudar(mudarMes(mes, -1))}
                     style={styles.navegar}
                 >
-                    <Ionicons name="chevron-back" size={24} color={colors.primary} />
+                    <Ionicons name="chevron-back" size={24} color={anteriorBloqueado ? colors.muted : colors.primary} />
                 </Pressable>
 
                 <Text accessibilityLiveRegion="polite" style={styles.mes}>
@@ -44,11 +76,11 @@ export default function CalendarioMensal({
                 <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Próximo mês"
-                    disabled={desabilitado}
+                    disabled={proximoBloqueado}
                     onPress={() => mudar(mudarMes(mes, 1))}
                     style={styles.navegar}
                 >
-                    <Ionicons name="chevron-forward" size={24} color={colors.primary} />
+                    <Ionicons name="chevron-forward" size={24} color={proximoBloqueado ? colors.muted : colors.primary} />
                 </Pressable>
             </View>
 
@@ -66,25 +98,33 @@ export default function CalendarioMensal({
 
                     const disponivel = diasDisponiveis.has(data);
 
+                    const feriado = somenteDisponiveis && feriadoNacional(data);
+
+                    const semVaga = somenteDisponiveis && (!disponivel || feriado);
+
                     const ativo = data === selecionado;
 
                     return (
                         <View key={data} style={styles.celula}>
                             <Pressable
                                 accessibilityRole="button"
-                                accessibilityLabel={`${dataBr(data)}, ${disponivel ? 'com vagas' : 'sem vagas'}`}
-                                accessibilityState={{ selected: ativo, disabled: desabilitado }}
-                                disabled={desabilitado}
+                                accessibilityLabel={`${dataBr(data)}, ${feriado ? 'feriado nacional' : `${vagasPorDia?.[data] ?? (disponivel ? 'com vagas' : 'sem vagas')} vaga(s)`}`}
+                                accessibilityState={{ selected: ativo, disabled: Boolean(desabilitado || semVaga) }}
+                                disabled={Boolean(desabilitado || semVaga)}
                                 onPress={() => selecionar(data)}
                                 style={[
                                     styles.dia,
                                     disponivel ? styles.disponivel : styles.indisponivel,
+                                    semVaga && styles.diaSemVagas,
                                     ativo && styles.selecionado,
                                 ]}
                             >
                                 <Text style={[styles.numero, disponivel && styles.numeroDisponivel]}>
                                     {Number(data.slice(-2))}
                                 </Text>
+                                {typeof vagasPorDia?.[data] === 'number' && disponivel && (
+                                    <Text style={styles.vagas}>{vagasPorDia[data]}v</Text>
+                                )}
                             </Pressable>
                         </View>
                     );
@@ -142,9 +182,11 @@ const styles = StyleSheet.create({
     },
     disponivel: { backgroundColor: colors.primary },
     indisponivel: { backgroundColor: colors.soft },
+    diaSemVagas: { opacity: 0.6 },
     selecionado: { borderColor: colors.ink },
     numero: { fontSize: 14, fontWeight: '600', color: colors.muted },
     numeroDisponivel: { color: colors.ink },
+    vagas: { color: colors.ink, fontSize: 9, lineHeight: 10 },
     legenda: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 16, flexWrap: 'wrap' },
     indicador: { width: 12, height: 12, borderRadius: 4 },
     textoLegenda: { color: colors.muted, fontSize: 12, marginRight: 8 },

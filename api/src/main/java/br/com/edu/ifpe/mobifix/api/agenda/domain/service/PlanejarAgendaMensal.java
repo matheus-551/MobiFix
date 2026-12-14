@@ -14,9 +14,14 @@ public class PlanejarAgendaMensal {
         if (prestadorId == null || mes == null) throw new IllegalArgumentException("Prestador e mês são obrigatórios.");
         List<HorarioAtendimento> horarios = new ArrayList<>();
         for (LocalDate data = mes.atDay(1); !data.isAfter(mes.atEndOfMonth()); data = data.plusDays(1)) {
-            if (data.getDayOfWeek() == DayOfWeek.SATURDAY || data.getDayOfWeek() == DayOfWeek.SUNDAY) continue;
-            for (int hora = 8; hora <= 18; hora++) {
-                horarios.add(new HorarioAtendimento(UUID.randomUUID(), prestadorId, data, LocalTime.of(hora, 0), 3, false));
+            int ultimaHora = data.getDayOfWeek() == DayOfWeek.SATURDAY ? 13 : 17;
+
+            for (int hora = 8; hora <= ultimaHora; hora++) {
+                LocalTime inicio = LocalTime.of(hora, 0);
+
+                if (RegraHorarioAgenda.permite(data, inicio)) {
+                    horarios.add(new HorarioAtendimento(UUID.randomUUID(), prestadorId, data, inicio, 3, false));
+                }
             }
         }
         return List.copyOf(horarios);

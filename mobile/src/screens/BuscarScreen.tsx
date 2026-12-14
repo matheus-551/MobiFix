@@ -100,7 +100,11 @@ export default function BuscarScreen() {
                 />
             </View>
 
-            <Campo placeholder="Filtrar os resultados desta página" value={busca} onChangeText={setBusca} />
+            <Campo placeholder="Filtrar as oficinas desta página" value={busca} onChangeText={setBusca} />
+
+            <Text style={layout.subtitulo}>Filtros de busca</Text>
+
+            <Text style={layout.discreto}>Localização</Text>
 
             <Campo
                 placeholder="Cidade de atendimento"
@@ -191,12 +195,19 @@ export default function BuscarScreen() {
                     />
 
                     <SelecaoCatalogo
-                        titulo="Serviço"
+                        titulo="Serviços"
                         unica
                         itens={catalogos.dados.especialidades}
                         valores={servico}
                         alterar={(ids) => {
                             setServico(ids);
+                            setPagina(0);
+                        }}
+                        permitirTodos
+                        textoSelecionadoBranco
+                        todosSelecionado={servico.length === 0}
+                        selecionarTodos={() => {
+                            setServico([]);
                             setPagina(0);
                         }}
                     />

@@ -75,6 +75,7 @@ export default function AcoesAgendamento({
                 {prestador && item.status === 'PENDENTE' && (
                     <Botao
                         compacto
+                        expandir
                         titulo="Aprovar"
                         variante="sucesso"
                         icone="checkmark-outline"
@@ -85,6 +86,7 @@ export default function AcoesAgendamento({
                 {ativo && (prestador || item.status === 'PENDENTE' || podeAlterar) && (
                     <Botao
                         compacto
+                        expandir
                         titulo={prestador && item.status === 'PENDENTE' ? 'Recusar' : 'Cancelar'}
                         icone="close-circle-outline"
                         variante="perigoSuave"
@@ -95,6 +97,7 @@ export default function AcoesAgendamento({
                 {!prestador && item.status === 'PENDENTE' && (
                     <Botao
                         compacto
+                        expandir
                         titulo="Reagendar"
                         icone="calendar-outline"
                         variante="aviso"
@@ -105,6 +108,7 @@ export default function AcoesAgendamento({
                 {prestador && item.status === 'CONFIRMADO' && (
                     <Botao
                         compacto
+                        expandir
                         titulo="Concluir"
                         variante="sucesso"
                         icone="checkmark-done-outline"

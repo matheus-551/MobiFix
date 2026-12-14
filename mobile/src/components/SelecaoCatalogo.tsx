@@ -8,6 +8,10 @@ export default function SelecaoCatalogo({
     alterar,
     unica = false,
     veiculos = false,
+    permitirTodos = false,
+    todosSelecionado = false,
+    selecionarTodos,
+    textoSelecionadoBranco = false,
 }: {
     titulo: string;
     itens: ItemCatalogo[];
@@ -15,6 +19,10 @@ export default function SelecaoCatalogo({
     alterar: (ids: number[]) => void;
     unica?: boolean;
     veiculos?: boolean;
+    permitirTodos?: boolean;
+    todosSelecionado?: boolean;
+    selecionarTodos?: () => void;
+    textoSelecionadoBranco?: boolean;
 }) {
     return (
         <ChipSelect
@@ -22,6 +30,10 @@ export default function SelecaoCatalogo({
             veiculos={veiculos}
             opcoes={itens.map((item) => item.nome)}
             selecionadas={itens.filter((item) => valores.includes(item.id)).map((item) => item.nome)}
+            opcaoTodos={permitirTodos ? 'Todos os serviços' : undefined}
+            todosSelecionado={todosSelecionado}
+            selecionarTodos={selecionarTodos}
+            textoSelecionadoBranco={textoSelecionadoBranco}
             onChange={(nomes) => {
                 const ids = itens.filter((item) => nomes.includes(item.nome)).map((item) => item.id);
 

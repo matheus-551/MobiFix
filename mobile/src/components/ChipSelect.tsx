@@ -10,9 +10,23 @@ type Props = {
     selecionadas: string[];
     onChange: (v: string[]) => void;
     veiculos?: boolean;
+    opcaoTodos?: string;
+    todosSelecionado?: boolean;
+    selecionarTodos?: () => void;
+    textoSelecionadoBranco?: boolean;
 };
 
-export default function ChipSelect({ titulo, opcoes, selecionadas, onChange, veiculos }: Props) {
+export default function ChipSelect({
+    titulo,
+    opcoes,
+    selecionadas,
+    onChange,
+    veiculos,
+    opcaoTodos,
+    todosSelecionado,
+    selecionarTodos,
+    textoSelecionadoBranco = false,
+}: Props) {
     const alternar = (o: string) =>
         onChange(selecionadas.includes(o) ? selecionadas.filter((x) => x !== o) : [...selecionadas, o]);
 
@@ -21,6 +35,24 @@ export default function ChipSelect({ titulo, opcoes, selecionadas, onChange, vei
             <Text style={styles.titulo}>{titulo}</Text>
 
             <View style={styles.linha}>
+                {opcaoTodos && (
+                    <Pressable
+                        onPress={selecionarTodos}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: Boolean(todosSelecionado) }}
+                        style={[styles.chip, todosSelecionado && styles.chipOn]}
+                    >
+                        <Text
+                            style={[
+                                styles.chipTexto,
+                                textoSelecionadoBranco && todosSelecionado && styles.chipTextoOn,
+                            ]}
+                        >
+                            {opcaoTodos}
+                        </Text>
+                    </Pressable>
+                )}
+
                 {opcoes.map((o) => {
                     const on = selecionadas.includes(o);
 
@@ -34,7 +66,11 @@ export default function ChipSelect({ titulo, opcoes, selecionadas, onChange, vei
                         >
                             {veiculos && <IconeVeiculo tipo={o} tamanho={20} />}
 
-                            <Text style={styles.chipTexto}>{o}</Text>
+                            <Text
+                                style={[styles.chipTexto, textoSelecionadoBranco && on && styles.chipTextoOn]}
+                            >
+                                {o}
+                            </Text>
                         </Pressable>
                     );
                 })}
@@ -59,4 +95,5 @@ const styles = StyleSheet.create({
     },
     chipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
     chipTexto: { fontSize: 12, color: colors.ink },
+    chipTextoOn: { color: colors.white },
 });

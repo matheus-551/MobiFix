@@ -1,6 +1,7 @@
 package br.com.edu.ifpe.mobifix.api.agendamento.application;
 
 import br.com.edu.ifpe.mobifix.api.agenda.domain.model.HorarioAtendimento;
+import br.com.edu.ifpe.mobifix.api.agenda.domain.service.RegraHorarioAgenda;
 import br.com.edu.ifpe.mobifix.api.agendamento.application.exception.AgendamentoNaoEncontradoException;
 import br.com.edu.ifpe.mobifix.api.agendamento.application.exception.ConflitoAgendamentoException;
 import br.com.edu.ifpe.mobifix.api.agendamento.application.exception.PermissaoAgendamentoException;
@@ -230,6 +231,10 @@ public class GerenciarAgendamentos implements Agendamentos {
                 .isAfter(LocalDateTime.now(clock))) {
             throw new RegraAgendamentoException(
                     "O horário precisa estar no futuro, no fuso America/Sao_Paulo.");
+        }
+        if (!RegraHorarioAgenda.permite(horario.data(), horario.horaInicio())) {
+            throw new RegraAgendamentoException(
+                    "O horário selecionado não está dentro da agenda de atendimento.");
         }
         if (horario.bloqueado()) {
             throw new RegraAgendamentoException("O horário está bloqueado para novas reservas.");

@@ -6,6 +6,7 @@ import br.com.edu.ifpe.mobifix.api.agenda.application.exception.RegraAgendaExcep
 import br.com.edu.ifpe.mobifix.api.agenda.domain.model.HorarioAtendimento;
 import br.com.edu.ifpe.mobifix.api.agenda.domain.model.HorarioDisponivel;
 import br.com.edu.ifpe.mobifix.api.agenda.domain.port.HorarioAtendimentoRepository;
+import br.com.edu.ifpe.mobifix.api.agenda.domain.service.RegraHorarioAgenda;
 import br.com.edu.ifpe.mobifix.api.prestador.application.ConsultarPerfilPrestadorAtual;
 
 import java.time.Clock;
@@ -46,6 +47,7 @@ public class GerenciarAgenda {
                         command.capacidadeTotal(),
                         false);
         validarFuturo(horario);
+        validarHorarioComercial(horario);
 
         if (horarios.existe(prestadorId, horario.data(), horario.horaInicio())) {
             throw new HorarioDuplicadoException();
@@ -72,6 +74,11 @@ public class GerenciarAgenda {
                         command.bloqueado());
         validarFuturo(atualizado);
 
+        if (!atual.data().equals(atualizado.data())
+                || !atual.horaInicio().equals(atualizado.horaInicio())) {
+            validarHorarioComercial(atualizado);
+        }
+
         return horarios.atualizar(atualizado);
     }
 
@@ -90,7 +97,10 @@ public class GerenciarAgenda {
         PeriodoAgenda periodo = periodo(inicio, fim);
 
         return horarios.listarDisponiveis(
-                prestadorId, periodo.inicio(), periodo.fim(), LocalDateTime.now(clock));
+                        prestadorId, periodo.inicio(), periodo.fim(), LocalDateTime.now(clock))
+                .stream()
+                .filter(item -> RegraHorarioAgenda.permite(item.data(), item.horaInicio()))
+                .toList();
     }
 
     private PeriodoAgenda periodo(LocalDate inicio, LocalDate fim) {
@@ -104,6 +114,13 @@ public class GerenciarAgenda {
                 .isAfter(LocalDateTime.now(clock))) {
             throw new RegraAgendaException(
                     "O horário precisa estar no futuro, no fuso America/Sao_Paulo.");
+        }
+    }
+
+    private void validarHorarioComercial(HorarioAtendimento horario) {
+        if (!RegraHorarioAgenda.permite(horario.data(), horario.horaInicio())) {
+            throw new RegraAgendaException(
+                    "Use horários de 08:00 a 17:00 nos dias úteis e até 13:00 aos sábados. Domingos e feriados nacionais não estão disponíveis.");
         }
     }
 }

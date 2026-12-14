@@ -7,6 +7,7 @@ import java.util.UUID;
 import br.com.edu.ifpe.mobifix.api.agenda.domain.service.PlanejarAgendaMensal;
 
 public class GerarAgendaMensal {
+    private static final YearMonth ULTIMO_MES = YearMonth.of(2027, 3);
     private final GeracaoAgendaMensalPort port;
     private final PlanejarAgendaMensal planejador;
     private final Clock clock;
@@ -14,22 +15,32 @@ public class GerarAgendaMensal {
         this.port = port; this.planejador = planejador; this.clock = clock;
     }
     public ResultadoGeracaoMensal executar() {
-        YearMonth mes = YearMonth.now(clock).plusMonths(1);
+        YearMonth primeiroMes = YearMonth.now(clock).plusMonths(1);
+        YearMonth mesFinal = ULTIMO_MES;
         var prestadores = port.listarPrestadoresElegiveis();
         var falhas = new ArrayList<ResultadoGeracaoMensal.Falha>();
         int criados = 0;
         for (UUID prestadorId : prestadores) {
             try {
-                criados += gerar(prestadorId, mes);
+                for (YearMonth mes = primeiroMes; !mes.isAfter(mesFinal); mes = mes.plusMonths(1)) {
+                    criados += gerar(prestadorId, mes);
+                }
             } catch (RuntimeException exception) {
                 // Cada prestador e processado em sua propria transacao pelo adaptador.
                 falhas.add(new ResultadoGeracaoMensal.Falha(prestadorId, exception.getMessage()));
             }
         }
-        return new ResultadoGeracaoMensal(mes, prestadores.size(), criados, falhas);
+        return new ResultadoGeracaoMensal(mesFinal, prestadores.size(), criados, falhas);
     }
     public int gerarParaPrestador(UUID prestadorId) {
-        return gerar(prestadorId, YearMonth.now(clock).plusMonths(1));
+        int criados = 0;
+        YearMonth primeiroMes = YearMonth.now(clock).plusMonths(1);
+
+        for (YearMonth mes = primeiroMes; !mes.isAfter(ULTIMO_MES); mes = mes.plusMonths(1)) {
+            criados += gerar(prestadorId, mes);
+        }
+
+        return criados;
     }
     private int gerar(UUID prestadorId, YearMonth mes) {
         return port.inserirAusentes(prestadorId, planejador.planejar(prestadorId, mes));

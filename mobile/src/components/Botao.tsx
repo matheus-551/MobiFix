@@ -21,6 +21,7 @@ type Props = {
     carregando?: boolean;
     desabilitado?: boolean;
     compacto?: boolean;
+    expandir?: boolean;
     icone?: keyof typeof Ionicons.glyphMap;
     tipoVeiculo?: string;
 };
@@ -32,6 +33,7 @@ export default function Botao({
     carregando,
     desabilitado,
     compacto,
+    expandir,
     icone,
     tipoVeiculo,
 }: Props) {
@@ -48,6 +50,7 @@ export default function Botao({
                 styles.base,
                 { backgroundColor: aparencia.fundo, borderColor: aparencia.borda },
                 compacto && styles.compacto,
+                expandir && styles.expandido,
                 (pressed || desabilitado || carregando) && styles.reduzido,
             ]}
         >
@@ -81,6 +84,7 @@ const styles = StyleSheet.create({
         maxWidth: '100%',
     },
     compacto: { alignSelf: 'flex-start', paddingVertical: 10 },
+    expandido: { flex: 1, maxWidth: undefined },
     reduzido: { opacity: 0.5 },
     texto: { fontSize: 14, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
 });
