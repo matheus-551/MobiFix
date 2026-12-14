@@ -15,7 +15,8 @@ import { meusAgendamentos } from '../services/agendamentoService';
 import { minhasAvaliacoes, todasAvaliacoesRecebidas } from '../services/avaliacaoService';
 import { consultarPrestadorOpcional } from '../services/prestadorService';
 import { buscarCatalogos } from '../services/catalogoService';
-import { dataBr, futuro, hora } from '../utils/datas';
+import { dataBr, hora } from '../utils/datas';
+import { compararAgendamentos } from '../utils/ordenacaoAgendamentos';
 import { layout } from '../theme/layout';
 
 export default function AgendamentosScreen({
@@ -58,25 +59,7 @@ export default function AgendamentosScreen({
                     (historico ? ['CONCLUIDO', 'CANCELADO'].includes(item.status) : true) &&
                     (!filtro || item.status === filtro),
             )
-            .sort((a, b) => {
-                const aCancelado = a.status === 'CANCELADO';
-                const bCancelado = b.status === 'CANCELADO';
-
-                if (aCancelado !== bCancelado) {
-                    return aCancelado ? 1 : -1;
-                }
-
-                const aFuturo = futuro(a.data, a.horaInicio);
-                const bFuturo = futuro(b.data, b.horaInicio);
-
-                if (aFuturo !== bFuturo) {
-                    return aFuturo ? -1 : 1;
-                }
-
-                const ordemData = `${a.data}${a.horaInicio}`.localeCompare(`${b.data}${b.horaInicio}`);
-
-                return aFuturo ? ordemData : -ordemData;
-            }) ?? [];
+            .sort(compararAgendamentos) ?? [];
 
     return (
         <Tela edges={[]}>
