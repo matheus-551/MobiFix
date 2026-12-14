@@ -16,6 +16,7 @@ import { minhasAvaliacoes, todasAvaliacoesRecebidas } from '../services/avaliaca
 import { consultarPrestadorOpcional } from '../services/prestadorService';
 import { buscarCatalogos } from '../services/catalogoService';
 import { dataBr, hora } from '../utils/datas';
+import { compararAgendamentos } from '../utils/ordenacaoAgendamentos';
 import { layout } from '../theme/layout';
 
 export default function AgendamentosScreen({
@@ -58,7 +59,7 @@ export default function AgendamentosScreen({
                     (historico ? ['CONCLUIDO', 'CANCELADO'].includes(item.status) : true) &&
                     (!filtro || item.status === filtro),
             )
-            .sort((a, b) => `${b.data}${b.horaInicio}`.localeCompare(`${a.data}${a.horaInicio}`)) ?? [];
+            .sort(compararAgendamentos) ?? [];
 
     return (
         <Tela edges={[]}>
